@@ -16,7 +16,7 @@ models:
       - name: is_sponsor
         data_tests: [not_null]
       - name: is_tracked
-        description: True while we pull the company's job board; false after `enabled: false` in config/companies.yaml (its filings history stays).
+        description: "True while we pull the company's job board; false once it is switched off in config/companies.yaml (its filings history stays)."
         data_tests: [not_null]
       - name: is_h1b_dependent_employer
         description: Half or more of its LCA filings are flagged H-1B dependent (often staffing firms).
