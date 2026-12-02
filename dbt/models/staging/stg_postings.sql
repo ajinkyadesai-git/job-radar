@@ -21,7 +21,8 @@ select
     salary_source,
     first_seen,
     last_seen,
-    is_open,
+    -- A board we no longer pull can't close its jobs, so they stop counting as open.
+    is_open and board_enabled                             as is_open,
     closed_on,
     {{ is_us_location('location') }}                      as is_us,
     {{ role_family('title') }}                            as role_family,
@@ -50,8 +51,10 @@ select
 from (
     -- Each regex runs once per posting.
     select
-        *,
+        p.*,
+        coalesce(c.enabled, true)                                                      as board_enabled,
         regexp_extract(coalesce(description_text, ''), {{ visa_blocker_regex() }}, 1) as visa_hit,
         regexp_extract(coalesce(description_text, ''), {{ perm_ad_regex() }}, 1)       as perm_hit
-    from {{ source('silver', 'postings') }}
+    from {{ source('silver', 'postings') }} as p
+    left join {{ ref('companies') }} as c on c.slug = p.company
 )

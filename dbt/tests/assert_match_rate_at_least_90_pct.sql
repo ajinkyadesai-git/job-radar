@@ -5,6 +5,7 @@ with loaded as (
     select company, is_sponsor
     from {{ ref('dim_employer') }}
     where first_seen is not null          -- has at least one posting
+      and is_tracked                      -- and we still pull its board
 )
 select
     count(*)                                   as companies_loaded,
