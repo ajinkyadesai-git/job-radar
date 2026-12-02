@@ -131,8 +131,15 @@ are down; ingest to S3 keeps working. Since the serving snapshot (Nov 27), Today
 Insights and resume match keep working from the last snapshot in S3, showing its date, and Ask
 answers 503 "paused". Before that, every tab returned 500.
 
-Cause: Databricks Free Edition shuts off all compute after the account passes its free usage
-quota (until Nov 27 the website queried the warehouse on every visit, which used most of it), for the rest of the day and "in extreme cases, the rest of the month". Data is kept.
+Two causes with the same symptoms:
+
+- **Paused for inactivity** (`denyReason: INACTIVE`; Nov 26–28). Signing in to the workspace
+  showed "your workspace was paused while you were away", and signing in woke it. Our daily
+  runs don't count as activity. Fix: sign in (a phone browser works), then
+  `gh workflow run daily`. Sign in about once a week to avoid it; the watchdog email now says
+  this when it sees the error.
+- **Quota** (`FEATURE_DISABLED`; Nov 15–17, Nov 22–23): Databricks Free Edition shuts off all
+  compute after the account passes its free usage quota (until Nov 27 the website queried the warehouse on every visit, which used most of it), for the rest of the day and "in extreme cases, the rest of the month". Data is kept.
 There is no usage meter to check.
 
 ```bash
@@ -146,6 +153,15 @@ gh run view <run-id> --log-failed | grep -i DatabricksError   # confirm it is th
   `DATABRICKS_*` (see 7); the tables rebuild from S3 with the daily run.
 - Before Nov 17 the watchdog crashed instead of emailing in this case; it now connects inside
   its checks, so expect a "Could not check freshness" email.
+
+## 9b. One job board fails (404 board_not_found)
+
+A company moved or removed its job board (Cursor's Ashby board, Nov 30). Since Dec 2 the run
+continues when only a few boards fail (up to 10%): the others load, silver never closes the
+failed board's jobs, the run page shows a "Board failed" warning, and the watchdog email names
+the board. Fix: find the new board (`make verify` checks every token), update `board_token`, or
+set `enabled: false` in `config/companies.yaml`, then `python scripts/export_companies_seed.py`
+and open a PR. More than 10% failing at once still stops the run: that's an outage.
 
 ## 10. Triage digest: missing, wrong, or to pause
 

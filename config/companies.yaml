@@ -66,7 +66,8 @@ companies:
   - { slug: twitch,           name: Twitch,           source: greenhouse, board_token: twitch }
   - { slug: together-ai,      name: Together AI,      source: greenhouse, board_token: togetherai }
   - { slug: nuro,             name: Nuro,             source: greenhouse, board_token: nuro }
-  - { slug: cursor,           name: Cursor,           source: ashby,      board_token: cursor }
+  # Cursor's Ashby board was removed (404 since Nov 30, 2026; not on Greenhouse or Lever either).
+  - { slug: cursor,           name: Cursor,           source: ashby,      board_token: cursor, enabled: false }
   - { slug: sigma-computing,  name: Sigma Computing,  source: greenhouse, board_token: sigmacomputing }
   - { slug: navan,            name: Navan,            source: greenhouse, board_token: tripactions }
   - { slug: glean,            name: Glean,            source: greenhouse, board_token: gleanwork }

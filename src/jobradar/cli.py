@@ -74,7 +74,26 @@ def cmd_ingest(args: argparse.Namespace, settings: Settings) -> int:
     for r in summary.rows:
         if r.status == "failed":
             print(f"FAILED {r.source}/{r.company}: {r.error_type} {r.error}", file=sys.stderr)
-    return 0 if summary.ok else 1
+    return ingest_exit_code(summary.rows)
+
+
+MAX_FAILED_BOARD_SHARE = 0.10  # more than this many boards failing at once stops the run
+
+
+def ingest_exit_code(rows) -> int:
+    """0 when every board landed, or when only a few failed (a company that moved its board
+    must not stop the other 70+). Silver never closes jobs from a board that failed, so their
+    data is safe; the failures are flagged on the run page and in the watchdog email.
+    1 when every board, or more than MAX_FAILED_BOARD_SHARE of them, failed: that's an outage."""
+    failed = [r for r in rows if r.status == "failed"]
+    if not failed:
+        return 0
+    if len(failed) > MAX_FAILED_BOARD_SHARE * len(rows):
+        return 1
+    for r in failed:  # a GitHub Actions warning shows on the run summary page
+        print(f"::warning title=Board failed::{r.source}/{r.company}: {r.error_type}. "
+              "Fix its board_token or set enabled: false in config/companies.yaml")  # fmt: skip
+    return 0
 
 
 def cmd_verify(args: argparse.Namespace, settings: Settings) -> int:
