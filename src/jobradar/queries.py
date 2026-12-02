@@ -57,12 +57,12 @@ INSIGHTS = {
         group by 1 order by median_posted_midpoint desc""",
     "top_sponsors": """select company_name, filings, certified_rate, median_filed_wage,
             open_us_postings
-        from dim_employer where filings > 0 order by filings desc limit 15""",
+        from dim_employer where filings > 0 and is_tracked order by filings desc limit 15""",
 }
 
 EMPLOYERS_SQL = """select company, company_name, board_source, open_us_postings, filings,
         certified_rate, median_filed_wage, is_h1b_dependent_employer
-    from dim_employer order by open_us_postings desc, filings desc limit 100"""
+    from dim_employer where is_tracked order by open_us_postings desc, filings desc limit 100"""
 
 
 # Resume match for visitors (CR09). The visitor's skills must be names from the fixed list in

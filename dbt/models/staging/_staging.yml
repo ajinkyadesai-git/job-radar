@@ -45,6 +45,9 @@ unit_tests:
       Business Analyst stay in Other: not visa-safe targets), interns and Staff+ not target level, visa blockers and green-card style ads (CR11).
     model: stg_postings
     given:
+      - input: ref('companies')
+        rows:
+          - { slug: cursor, enabled: false }
       - input: source('silver', 'postings')
         rows:
           - { source: ashby, posting_id: a1, title: Senior Data Engineer, location: "San Francisco, CA", employment_type: FullTime }
@@ -92,6 +95,9 @@ unit_tests:
     description: Largest "N years" figure in the description; ranges take the low end; 120 years is ignored.
     model: stg_postings
     given:
+      - input: ref('companies')
+        rows:
+          - { slug: cursor, enabled: false }
       - input: source('silver', 'postings')
         rows:
           - { source: greenhouse, posting_id: y1, title: Solution Architect, location: "San Francisco, CA", employment_type: null, description_text: "8+ years in business intelligence, including 3+ years in a customer-facing role." }

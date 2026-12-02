@@ -134,8 +134,38 @@ def test_databricks_refusing_to_connect_still_sends_an_email(aws):
     runner = LazyRunner(connect)
     r = run_watchdog(s3, runner, sns, topic, bucket=BUCKET, today=DAY)
     runner.close()
-    assert r.problems == [
+    assert r.problems[0].startswith(
         "Could not check freshness: BAD_REQUEST: Cannot create the resource, please try again "
         "later."
-    ]
+    )
+    assert "gh workflow run daily" in r.problems[0]  # and it says how to wake Databricks
     assert len(_inbox(sqs, queue)) == 1
+
+
+def test_a_few_failed_boards_are_named_with_the_fix(aws):
+    s3, sns, topic, *_ = aws
+    rows = [
+        {"stage": "fetch_board", "status": "landed", "source": "greenhouse", "company": "ramp"},
+        {"stage": "fetch_board", "status": "failed", "source": "ashby", "company": "cursor",
+         "error_type": "board_not_found"},
+        {"stage": "summary", "status": "partial"},
+    ]  # fmt: skip
+    key = f"prod/ops/pipeline_runs/run_date={DAY.isoformat()}/run_id=abc.jsonl"
+    s3.upload_fileobj(io.BytesIO("\n".join(map(json.dumps, rows)).encode()), BUCKET, key)
+    r = run_watchdog(s3, Runner(), sns, topic, bucket=BUCKET, today=DAY)
+    assert len(r.problems) == 1
+    assert "ashby/cursor (board_not_found)" in r.problems[0] and "enabled: false" in r.problems[0]
+
+
+def test_a_paused_workspace_says_how_to_wake_it(aws, monkeypatch):
+    s3, sns, topic, *_ = aws
+    _runlog(s3)
+    monkeypatch.setenv("DATABRICKS_SERVER_HOSTNAME", "dbc-example.cloud.databricks.com")
+
+    class Paused(Runner):
+        def run(self, sql):
+            raise RuntimeError("BAD_REQUEST: Cannot create the resource, please try again later.")
+
+    r = run_watchdog(s3, Paused(), sns, topic, bucket=BUCKET, today=DAY)
+    assert "paused the workspace" in r.problems[0]
+    assert "https://dbc-example.cloud.databricks.com" in r.problems[0]

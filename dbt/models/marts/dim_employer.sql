@@ -39,8 +39,10 @@ select
     -- H-1B dependent employers (mostly staffing and IT consulting firms) file for most of
     -- their staff; DOL flags them on each filing.
     coalesce(l.h1b_dependent_share, 0) >= 0.5     as is_h1b_dependent_employer,
-    l.filer_names
+    l.filer_names,
+    -- false once we stop pulling a company's board (config/companies.yaml enabled: false).
+    -- The company stays here so its filings history keeps a home.
+    c.enabled                                     as is_tracked
 from {{ ref('companies') }} as c
 left join postings as p on p.company = c.slug
 left join lca      as l on l.company = c.slug
-where c.enabled

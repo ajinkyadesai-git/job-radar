@@ -61,6 +61,14 @@ def check_ingest(s3, bucket: str, prefix: str, day: date, report: Report) -> Non
     report.checks["ingest_status"] = status
     if status == "failed_all":
         report.problems.append(f"Today's ingest failed on every board ({day}).")
+    elif status == "partial":
+        bad = [f"{r.get('source')}/{r.get('company')} ({r.get('error_type')})"
+               for r in rows if r.get("status") == "failed"]  # fmt: skip
+        report.problems.append(
+            f"{len(bad)} board(s) failed today, the rest loaded ({day}): {', '.join(bad)}. "
+            "A 404 usually means the company moved its job board: fix its board_token or set "
+            "enabled: false in config/companies.yaml."
+        )
 
 
 def check_freshness(runner, env: str, day: date, report: Report) -> None:
@@ -95,7 +103,12 @@ def run_watchdog(
         try:
             fn()
         except Exception as e:  # a check that cannot run is itself a problem worth an email
-            report.problems.append(f"Could not check {name}: {str(e).splitlines()[0][:200]}")
+            msg = f"Could not check {name}: {str(e).splitlines()[0][:200]}"
+            if "Cannot create the resource" in str(e) or "INACTIVE" in str(e):
+                host = os.environ.get("DATABRICKS_SERVER_HOSTNAME", "your Databricks workspace")
+                msg += (f" Databricks has probably paused the workspace for inactivity: sign in at "
+                        f"https://{host} to wake it, then run: gh workflow run daily")  # fmt: skip
+            report.problems.append(msg)
     if report.problems and sns is not None and topic_arn:
         sns.publish(
             TopicArn=topic_arn,
