@@ -23,7 +23,8 @@ select
     last_seen,
     -- A board we no longer pull can't close its jobs, so they stop counting as open.
     is_open and board_enabled                             as is_open,
-    closed_on,
+    -- ...and count as closed on the last day we saw them.
+    case when board_enabled then closed_on else coalesce(closed_on, last_seen) end as closed_on,
     {{ is_us_location('location') }}                      as is_us,
     {{ role_family('title') }}                            as role_family,
     {{ seniority('title') }}                              as seniority,
