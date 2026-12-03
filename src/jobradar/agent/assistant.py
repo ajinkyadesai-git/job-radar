@@ -111,7 +111,9 @@ PUBLIC MODE: you are answering a visitor of the public Job Radar web app, not it
 The owner's Today list (mart_new_postings) and fit scores (fit_score) are private; you can't
 query them. If asked about them, say they are private. "My level", "my skills" or "jobs for
 me" mean the visitor, whose details you don't have: suggest "Match my resume" on the Today
-page, or answer for the whole market."""
+page, or answer for the whole market.
+Wording for visitors: say "visa sponsorship", "sponsors" and "visa filings" (the filings
+data covers H-1B, H-1B1 and E-3), not "H-1B", unless the visitor says "H-1B" first."""
 
 
 def public_schema(text: str) -> str:

@@ -99,7 +99,7 @@ export function ResumeMatch({
     return (
       <div className="match-invite">
         <p>
-          Looking for yourself? Upload your resume to rank the last two weeks of jobs at H-1B
+          Looking for yourself? Upload your resume to rank the last two weeks of jobs at visa
           sponsors by your skills.
         </p>
         <button type="button" onClick={() => setOpen(true)}>
@@ -269,7 +269,7 @@ export function MatchList({
                 <dd>{payRange(j.salary_min_yearly_usd, j.salary_max_yearly_usd)}</dd>
               </div>
               <div>
-                <dt>H-1B filings</dt>
+                <dt>Visa filings</dt>
                 <dd>{j.company_lca_filings?.toLocaleString("en-US") ?? "None found"}</dd>
               </div>
               <div>

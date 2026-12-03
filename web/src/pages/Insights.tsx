@@ -52,7 +52,7 @@ export default function Insights({ owner = false }: { owner?: boolean }) {
       <h2 id="ins-title" className="lede">
         {owner
           ? "What the market looks like for my target roles."
-          : "What the tech job market looks like at H-1B sponsors."}
+          : "What the tech job market looks like at visa sponsors."}
       </h2>
       <p className="sub">Open US jobs at the 74 tracked companies, updated every morning.</p>
       <AsOf date={data.as_of} />
@@ -113,7 +113,7 @@ export default function Insights({ owner = false }: { owner?: boolean }) {
         </Chart>
 
         <Chart
-          title="Most H-1B filings"
+          title="Most visa filings"
           takeaway={
             sponsors[0]
               ? `${sponsors[0].company_name} filed ${sponsors[0].filings.toLocaleString("en-US")}, median filed wage ${money(sponsors[0].median_filed_wage)}.`
@@ -126,7 +126,7 @@ export default function Insights({ owner = false }: { owner?: boolean }) {
               <XAxis type="number" tick={axis} />
               <YAxis type="category" dataKey="company_name" width={120} tick={axis} />
               <Tooltip />
-              <Bar dataKey="filings" name="H-1B filings" fill={FILED} />
+              <Bar dataKey="filings" name="Visa filings" fill={FILED} />
             </BarChart>
           </ResponsiveContainer>
         </Chart>

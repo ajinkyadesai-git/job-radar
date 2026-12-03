@@ -48,8 +48,8 @@ export default function App() {
           <h1>Job Radar</h1>
           <p>
             {owner
-              ? "New US jobs at companies that file H-1B wages with the Department of Labor, ranked by how well they fit my profile."
-              : "New US tech jobs at companies that file H-1B wages with the Department of Labor. Match your resume to fresh listings, see who sponsors and what they pay, and ask the data."}
+              ? "New US jobs at companies that sponsor work visas, ranked by how well they fit my profile."
+              : "New US tech jobs at companies that sponsor work visas. Match your resume to fresh listings, see who sponsors and what they pay, and ask the data."}
           </p>
         </div>
         <nav aria-label="Sections">

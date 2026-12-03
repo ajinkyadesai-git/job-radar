@@ -6,8 +6,8 @@ import type { AskResult } from "../types";
 
 const EXAMPLES = [
   "Which companies have the most open data engineering jobs?",
-  "What do Ramp's H-1B filings pay for engineers?",
-  "Which companies filed the most H-1B wages for software engineers?",
+  "What does Ramp pay engineers on its visa filings?",
+  "Which companies sponsor the most software engineers?",
 ];
 
 export default function Ask() {
