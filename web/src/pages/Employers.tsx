@@ -9,7 +9,7 @@ type SortKey = "company_name" | "open_us_postings" | "filings" | "median_filed_w
 const COLUMNS: { key: SortKey; label: string; numeric: boolean }[] = [
   { key: "company_name", label: "Company", numeric: false },
   { key: "open_us_postings", label: "Open US jobs", numeric: true },
-  { key: "filings", label: "H-1B filings", numeric: true },
+  { key: "filings", label: "Visa filings", numeric: true },
   { key: "median_filed_wage", label: "Median filed wage", numeric: true },
 ];
 
@@ -34,7 +34,7 @@ export default function Employers() {
           : "Companies tracked, chosen from Department of Labor filings."}
       </h2>
       <p className="sub">
-        Filings are H-1B Labor Condition Applications from the last year. The filed wage is what the
+        Filings are work-visa wage filings (Labor Condition Applications) from the last year. The filed wage is what the
         company put on the form, which is a floor, not a salary range.
       </p>
       <Status loading={loading} error={error} what="employers" />
@@ -67,7 +67,7 @@ export default function Employers() {
                   <td className="num">{e.filings.toLocaleString("en-US")}</td>
                   <td className="num">{money(e.median_filed_wage)}</td>
                   <td className="num">{percent(e.certified_rate)}</td>
-                  <td>{e.is_h1b_dependent_employer ? "Mostly H-1B staff" : ""}</td>
+                  <td>{e.is_h1b_dependent_employer ? "Mostly visa-sponsored staff" : ""}</td>
                 </tr>
               ))}
             </tbody>
