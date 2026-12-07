@@ -38,7 +38,7 @@ export default function Employers() {
         company put on the form, which is a floor, not a salary range.
       </p>
       <Status loading={loading} error={error} what="employers" />
-      <AsOf date={data?.as_of} />
+      <AsOf date={data?.as_of} builtAt={data?.built_at} />
       {rows.length > 0 && (
         <div className="table-wrap">
           <table>

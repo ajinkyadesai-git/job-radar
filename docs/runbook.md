@@ -123,6 +123,22 @@ Check each key's expiry date in the console; renew before it lapses.
 
 ## 9. Databricks refuses every run (Free Edition lockout)
 
+**Since Dec 7 the pipeline handles this by itself.** When Databricks refuses the run,
+`jobradar databricks-run` names the cause on the run page (`Databricks daily limit` or
+`Databricks paused`) and records it in `prod/ops/databricks_status/run_date=<UTC day>/`.
+A second daily schedule (23:17 UTC, 3:17 pm PST) retries, and skips itself if a run already
+succeeded since midnight Pacific. The watchdog email names the cause and the action:
+
+| Email says | Cause | What to do |
+|---|---|---|
+| "hit its daily usage limit ... Nothing to do" | `FEATURE_DISABLED` | Nothing. The retry or tomorrow's run catches up; raw data is safe in S3. Avoid big dbt test builds that day. |
+| "paused the workspace for inactivity" | `INACTIVE` | Sign in to the workspace, then `gh workflow run daily`. |
+| Both possibilities | Not recorded (e.g. the warehouse refused, not the job) | Open the red run; its error names which. |
+
+Daily-limit lockouts: Nov 22, Nov 27, Dec 6, each on a day with heavy dbt test builds on the
+same free workspace. Keep test builds small: `dbt build --target ci --select <changed models>+`.
+
+
 Happened Nov 15–17, Nov 22–23 and from Nov 26. Daily run red at "Build the lakehouse in Databricks" with
 `FEATURE_DISABLED: Triggering new runs for organization … is currently disabled temporarily`;
 the SQL warehouse answers `Cannot create the resource, please try again later`

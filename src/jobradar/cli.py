@@ -182,15 +182,42 @@ def cmd_databricks_deploy(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def _report_lockout(error: str) -> str | None:
+    """When Databricks refuses to run, name the cause on the run page and record it in S3 so
+    the watchdog email gives the right advice (daily limit: wait; paused: sign in)."""
+    from jobradar.ops import lockout
+
+    reason = lockout.classify(error)
+    if reason is None:
+        return None
+    title = "Databricks daily limit" if reason == lockout.DAILY_LIMIT else "Databricks paused"
+    host = os.environ.get("DATABRICKS_SERVER_HOSTNAME")
+    print(f"::error title={title}::{lockout.advice(reason, host)}", flush=True)
+    bucket = os.environ.get("JOBRADAR_S3_BUCKET")
+    if bucket:
+        try:
+            import boto3
+
+            lockout.record(boto3.client("s3"), bucket,
+                           os.environ.get("JOBRADAR_S3_PREFIX", "prod"), reason, error)  # fmt: skip
+        except Exception as exc:  # the alert is a nice-to-have; never hide the real error
+            print(f"could not record the lockout reason: {exc}", file=sys.stderr)
+    return reason
+
+
 def cmd_databricks_run(args: argparse.Namespace, settings: Settings) -> int:
     from jobradar.ops.databricks import DatabricksError
 
     client = _databricks()
-    job_id = client.find_job(args.job)
-    if job_id is None:
-        sys.exit(f"No Databricks job named {args.job!r}; run jobradar databricks-deploy first")
-    params = dict(p.split("=", 1) for p in args.param)
-    run_id = client.run_now(job_id, params)
+    try:
+        job_id = client.find_job(args.job)
+        if job_id is None:
+            sys.exit(f"No Databricks job named {args.job!r}; run jobradar databricks-deploy first")
+        params = dict(p.split("=", 1) for p in args.param)
+        run_id = client.run_now(job_id, params)
+    except DatabricksError as exc:
+        _report_lockout(str(exc))
+        raise
     print(json.dumps({"job": args.job, "run_id": run_id, "params": params}), flush=True)
     if args.no_wait:
         return 0

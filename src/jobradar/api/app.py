@@ -248,7 +248,8 @@ def jobs_today(
         from jobradar.serving import today_rows
 
         jobs = today_rows(snap, limit, reach, role_family)
-        return {"count": len(jobs), "jobs": jobs, "as_of": snap.get("as_of")}
+        return {"count": len(jobs), "jobs": jobs, "as_of": snap.get("as_of"),
+                "built_at": snap.get("built_at")}  # fmt: skip
     jobs = svc.rows(today_sql(limit, reach, role_family))
     return {"count": len(jobs), "jobs": jobs, "as_of": None}
 
@@ -290,7 +291,8 @@ def employers(svc: Svc) -> dict:
     snap = svc.snapshot()
     if snap is not None:
         rows = snap.get("employers", [])
-        return {"count": len(rows), "employers": rows, "as_of": snap.get("as_of")}
+        return {"count": len(rows), "employers": rows, "as_of": snap.get("as_of"),
+                "built_at": snap.get("built_at")}  # fmt: skip
     rows = svc.rows(EMPLOYERS_SQL)
     return {"count": len(rows), "employers": rows, "as_of": None}
 
@@ -303,7 +305,8 @@ def insights(svc: Svc) -> dict:
     """Numbers for the web app's charts: from the snapshot, or live and cached for an hour."""
     snap = svc.snapshot()
     if snap is not None:
-        return {**snap.get("insights", {}), "as_of": snap.get("as_of")}
+        return {**snap.get("insights", {}), "as_of": snap.get("as_of"),
+                "built_at": snap.get("built_at")}  # fmt: skip
     if svc.insights_cache and time.time() - svc.insights_cache[0] < INSIGHTS_TTL_S:
         return svc.insights_cache[1]
     data = {name: svc.rows(sql) for name, sql in INSIGHTS.items()} | {"as_of": None}
@@ -372,7 +375,9 @@ def match(body: MatchIn, svc: Svc, x_owner_key: Annotated[str | None, Header()] 
     if not is_owner(x_owner_key):
         svc.count("match")
     as_of = snap.get("as_of") if snap is not None else None
-    return {"count": len(jobs), "fresh_days": 14, "jobs": jobs, "as_of": as_of}
+    built_at = snap.get("built_at") if snap is not None else None
+    return {"count": len(jobs), "fresh_days": 14, "jobs": jobs, "as_of": as_of,
+            "built_at": built_at}  # fmt: skip
 
 
 if os.environ.get("JOBRADAR_WATCHDOG") == "1":

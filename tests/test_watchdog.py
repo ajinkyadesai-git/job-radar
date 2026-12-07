@@ -2,12 +2,13 @@
 
 import io
 import json
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import boto3
 import pytest
 from moto import mock_aws
 
+from jobradar.ops import lockout
 from jobradar.ops.watchdog import LazyRunner, run_watchdog
 
 DAY = date(2026, 11, 13)
@@ -138,7 +139,8 @@ def test_databricks_refusing_to_connect_still_sends_an_email(aws):
         "Could not check freshness: BAD_REQUEST: Cannot create the resource, please try again "
         "later."
     )
-    assert "gh workflow run daily" in r.problems[0]  # and it says how to wake Databricks
+    # Nothing recorded the cause, so it gives both possibilities instead of guessing.
+    assert "daily usage limit" in r.problems[1] and "gh workflow run daily" in r.problems[1]
     assert len(_inbox(sqs, queue)) == 1
 
 
@@ -166,6 +168,36 @@ def test_a_paused_workspace_says_how_to_wake_it(aws, monkeypatch):
         def run(self, sql):
             raise RuntimeError("BAD_REQUEST: Cannot create the resource, please try again later.")
 
+    lockout.record(s3, BUCKET, "prod", lockout.PAUSED, "denyReason: INACTIVE",
+                   now=datetime(DAY.year, DAY.month, DAY.day, 22, 0, tzinfo=UTC))  # fmt: skip
     r = run_watchdog(s3, Paused(), sns, topic, bucket=BUCKET, today=DAY)
-    assert "paused the workspace" in r.problems[0]
-    assert "https://dbc-example.cloud.databricks.com" in r.problems[0]
+    assert "paused the workspace" in r.problems[-1]
+    assert "https://dbc-example.cloud.databricks.com" in r.problems[-1]
+    assert r.checks["databricks_lockout"] == "paused"
+
+
+def test_a_daily_limit_lockout_says_wait_not_sign_in(aws):
+    """Dec 6: the email said "paused for inactivity, sign in" for a daily-limit lockout."""
+    s3, sns, topic, *_ = aws
+    _runlog(s3)
+    lockout.record(s3, BUCKET, "prod", lockout.DAILY_LIMIT,
+                   "FEATURE_DISABLED: Triggering new runs ... is currently disabled temporarily",
+                   now=datetime(DAY.year, DAY.month, DAY.day, 21, 56, tzinfo=UTC))  # fmt: skip
+
+    class Locked(Runner):
+        def run(self, sql):
+            raise RuntimeError("BAD_REQUEST: Cannot create the resource, please try again later.")
+
+    r = run_watchdog(s3, Locked(), sns, topic, bucket=BUCKET, today=DAY)
+    assert "daily usage limit" in r.problems[-1] and "Nothing to do" in r.problems[-1]
+    assert "Signing in does not help" in r.problems[-1]
+    assert r.checks["databricks_lockout"] == "daily_limit"
+
+
+def test_a_lockout_that_the_retry_fixed_sends_nothing(aws):
+    s3, sns, topic, sqs, queue = aws
+    _runlog(s3)
+    lockout.record(s3, BUCKET, "prod", lockout.DAILY_LIMIT, "FEATURE_DISABLED",
+                   now=datetime(DAY.year, DAY.month, DAY.day, 15, 0, tzinfo=UTC))  # fmt: skip
+    r = run_watchdog(s3, Runner(), sns, topic, bucket=BUCKET, today=DAY)
+    assert r.ok and _inbox(sqs, queue) == []
