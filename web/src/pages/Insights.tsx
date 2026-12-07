@@ -55,7 +55,7 @@ export default function Insights({ owner = false }: { owner?: boolean }) {
           : "What the tech job market looks like at visa sponsors."}
       </h2>
       <p className="sub">Open US jobs at the 74 tracked companies, updated every morning.</p>
-      <AsOf date={data.as_of} />
+      <AsOf date={data.as_of} builtAt={data.built_at} />
 
       <div className="charts">
         <Chart

@@ -7,9 +7,13 @@ name: daily
 # After dbt, the fit model (skill names only, published from the laptop) scores open jobs
 # and the postings tables are rebuilt with today's scores. Then the triage job (T35) judges
 # the newest jobs at my level and emails a digest.
+# A second schedule retries later in the day: the gate job skips it when a run already
+# succeeded since midnight Pacific. It is there for Databricks Free Edition lockouts (daily
+# usage limit; Nov 22, Nov 27, Dec 6), which cost a day and a manual rerun before.
 on:
   schedule:
     - cron: "17 14 * * *" # 14:17 UTC = 6:17 PST / 7:17 PDT, off the top of the hour
+    - cron: "17 23 * * *" # retry: 23:17 UTC = 3:17 pm PST; does nothing after a good run
   workflow_dispatch:
     inputs:
       only:
@@ -25,7 +29,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Scheduled runs go ahead only if no run has succeeded since midnight Pacific, so the retry
+  # schedule costs nothing (and uses no Databricks compute) on a good day. Manual runs always go.
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          day=$(TZ=America/Los_Angeles date +%Y-%m-%d)
+          since=$(date -u -d "$day 00:00 $(TZ=America/Los_Angeles date +%z)" +%Y-%m-%dT%H:%M:%SZ)
+          ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?status=success&created=%3E%3D$since" --jq '.total_count')
+          if [ "${ok:-0}" -gt 0 ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "A daily run already succeeded today ($day, Pacific): nothing to do." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   daily:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:

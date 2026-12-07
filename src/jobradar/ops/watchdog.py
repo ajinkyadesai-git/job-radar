@@ -7,6 +7,8 @@ and gold data that stopped updating. Problems go to an SNS topic, which emails y
     1. Ingest ran: a run log exists under <prefix>/ops/pipeline_runs/run_date=<day>/
        and its summary row is not "failed_all".
     2. Gold is fresh: max(last_seen) in fct_postings is <day>.
+    When either fails and the daily run recorded why Databricks refused it (ops/lockout.py),
+    the email says which lockout it was and what to do.
 
 <day> is the most recent UTC day whose run should be finished: today after 16:00 UTC (the
 daily run starts 14:17 UTC), otherwise yesterday. So a check at any hour, including a manual
@@ -22,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 
 from jobradar.agent.sql_guard import check
+from jobradar.ops import lockout
 
 RUN_DUE_HOUR_UTC = 16  # the daily run starts 14:17 UTC and takes under an hour
 
@@ -103,12 +106,18 @@ def run_watchdog(
         try:
             fn()
         except Exception as e:  # a check that cannot run is itself a problem worth an email
-            msg = f"Could not check {name}: {str(e).splitlines()[0][:200]}"
-            if "Cannot create the resource" in str(e) or "INACTIVE" in str(e):
-                host = os.environ.get("DATABRICKS_SERVER_HOSTNAME", "your Databricks workspace")
-                msg += (f" Databricks has probably paused the workspace for inactivity: sign in at "
-                        f"https://{host} to wake it, then run: gh workflow run daily")  # fmt: skip
-            report.problems.append(msg)
+            report.problems.append(f"Could not check {name}: {str(e).splitlines()[0][:200]}")
+    if report.problems:
+        # Name the lockout when the daily run recorded one; otherwise, if Databricks refused
+        # us, give both possibilities rather than guess (Dec 6: it guessed wrong).
+        status = lockout.latest(s3, bucket, prefix, day) if bucket else None
+        refused = any("Cannot create the resource" in p or "INACTIVE" in p
+                      for p in report.problems)  # fmt: skip
+        if status or refused:
+            reason = (status or {}).get("reason") or lockout.classify(" ".join(report.problems))
+            report.checks["databricks_lockout"] = reason
+            host = os.environ.get("DATABRICKS_SERVER_HOSTNAME")
+            report.problems.append(lockout.advice(reason, host))
     if report.problems and sns is not None and topic_arn:
         sns.publish(
             TopicArn=topic_arn,
