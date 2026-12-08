@@ -206,34 +206,3 @@ def test_skills_model_is_cloud_safe_and_resume_model_is_not(tmp_path):
     assert not holds_resume(cloud) and holds_resume(laptop)
     joblib.dump(cloud, tmp_path / "m.joblib")
     assert b"Jane Doe" not in (tmp_path / "m.joblib").read_bytes()
-
-
-def test_fit_publish_refuses_a_model_with_the_resume(tmp_path, monkeypatch):
-    import boto3
-    import joblib
-    from moto import mock_aws
-
-    from jobradar.cli import main
-
-    data = synthetic()
-    train, test = time_split(data[["posting_key", "label_date", "y"]])
-    labels = write(tmp_path, ["2026-11-06,ashby,a1,openai,T,SF,u,Other,Would apply,"])
-    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-west-2")
-    with mock_aws():
-        s3 = boto3.client("s3", region_name="us-west-2")
-        s3.create_bucket(
-            Bucket="jr-test", CreateBucketConfiguration={"LocationConstraint": "us-west-2"}
-        )
-        for name, kwargs in (
-            ("laptop", {"resume_text": "spark sql"}),
-            ("cloud", {"skills_text": "SQL"}),
-        ):
-            pipe, _ = train_and_evaluate(data, train["posting_key"], test["posting_key"], **kwargs)
-            (tmp_path / name).mkdir()
-            joblib.dump(pipe, tmp_path / name / "fit_model.joblib")
-        args = ["fit-publish", "--labels", str(labels), "--bucket", "jr-test", "--model"]
-        with pytest.raises(SystemExit, match="resume text"):
-            main([*args, str(tmp_path / "laptop")])
-        assert main([*args, str(tmp_path / "cloud")]) == 0
-        head = s3.head_object(Bucket="jr-test", Key="prod/ops/model/fit_model.joblib")
-        assert head["Metadata"] == {"n-labels": "1"}

@@ -267,7 +267,8 @@ and fill it in, then `make ingest`, `jobradar ask "..."` or `make serve` (API do
 | 6 | MCP server, daily triage, web app with resume match | Done; v1.0 demo next |
 | CR19 | Privacy-safe usage counts, feedback box, owner Usage page, readable link | Done |
 | Streaming | Kafka (Redpanda) events for new postings at tier A companies, alerts within ~15 minutes ([streaming/README.md](streaming/README.md)); Spark Structured Streaming from Kafka into Delta (`posting_events`, `live_postings`, exactly once) | Done |
-| Next | "Who sponsors my job?" lookup for all professions; pipeline metrics; model tracking and drift with MLflow | Planned |
+| MLOps | MLflow on the laptop: every `fit-train` is a tracked run (params, PR-AUC, P@10, report) and a registered version; `fit-publish` ships one cloud-safe version and sets the `champion` alias (the old one becomes `previous`); scores name their version; models saved with skops, not pickle | Done (rollback and drift check next) |
+| Next | "Who sponsors my job?" lookup for all professions; pipeline metrics | Planned |
 
 ## Data and ethics
 

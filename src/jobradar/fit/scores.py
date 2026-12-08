@@ -18,7 +18,11 @@ _KEY_OK = re.compile(r"^[a-z]+:[A-Za-z0-9_-]+$")
 BATCH = 1000
 
 
-def model_version(model_path: str | Path, n_labels: int) -> str:
+def model_version(model_path: str | Path, n_labels: int, registered: str | None = None) -> str:
+    """The label stored with each score: the MLflow registry version when the published file
+    names one (v7-l250), else a hash of the file (9f45a01c60-l200, models before MLflow)."""
+    if registered:
+        return f"v{registered}-l{n_labels}"
     digest = hashlib.sha256(Path(model_path).read_bytes()).hexdigest()[:10]
     return f"{digest}-l{n_labels}"
 

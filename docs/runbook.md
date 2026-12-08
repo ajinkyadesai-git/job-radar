@@ -228,9 +228,18 @@ resume text, and so does the cloud scoring step. Labels stay on the laptop.
 After labeling more jobs (or changing the skill list):
 
 ```bash
-jobradar fit-train                       # default --features skills; prints PR-AUC and P@10
-jobradar fit-publish --bucket <bucket>   # upload for tomorrow's run
+pip install -e ".[mlops]"                # once: MLflow, stored in data/mlruns (git-ignored)
+jobradar fit-train                       # default --features skills; prints PR-AUC and P@10,
+                                         # logs an MLflow run, registers a new version
+jobradar fit-models                      # every version, its scores, and which is champion
+jobradar fit-publish                     # newest version to S3 for tomorrow's run; it becomes
+                                         # the champion and the old champion 'previous'
+jobradar fit-publish --version 4         # or ship a specific version
 ```
+
+To browse the runs: `mlflow ui --backend-store-uri sqlite:///data/mlruns/mlflow.db`, then
+open http://127.0.0.1:5000. The daily scores carry the version that made them (`v4-l250`:
+registry version 4, 250 labels); models published before MLflow show a file hash instead.
 
 Symptoms of trouble: the triage digest says "N of them have no fit score yet", or the daily
 run's "Score open jobs" step is orange (it is allowed to fail so the data still lands).
