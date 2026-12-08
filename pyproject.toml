@@ -36,6 +36,9 @@ dev = [
 # What the API server needs, and nothing more (the image stays small; the embedding model
 # and FAISS are only needed where a search index exists, which is the laptop).
 api = [
+    # Time zone data for zoneinfo: the slim base image has none, so ZoneInfo("America/
+    # Los_Angeles") failed in Lambda (the Dec 7 kick test returned 500).
+    "tzdata>=2024.1",
     "fastapi>=0.115,<1",
     "uvicorn>=0.30,<1",
     "anthropic>=0.70,<3",

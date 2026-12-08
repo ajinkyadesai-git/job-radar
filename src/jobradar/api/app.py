@@ -393,15 +393,23 @@ if os.environ.get("JOBRADAR_WATCHDOG") == "1":
             event = await request.json()
         except Exception:
             event = {}
+        import traceback
+
         from starlette.concurrency import run_in_threadpool
 
-        if isinstance(event, dict) and event.get("action") == "kick":
-            from jobradar.ops.kick import run_from_environment as kick
+        try:
+            if isinstance(event, dict) and event.get("action") == "kick":
+                from jobradar.ops.kick import run_from_environment as kick
 
-            return asdict(await run_in_threadpool(kick))
-        from jobradar.ops.watchdog import run_from_environment
+                return asdict(await run_in_threadpool(kick))
+            from jobradar.ops.watchdog import run_from_environment
 
-        return asdict(await run_in_threadpool(run_from_environment))
+            return asdict(await run_in_threadpool(run_from_environment))
+        except Exception:
+            # Print the full error to CloudWatch (it was missing on Dec 7), then fail the
+            # invocation so the Lambda errors alarm still emails.
+            traceback.print_exc()
+            raise
 
 
 class AskIn(BaseModel):
