@@ -13,6 +13,7 @@ jobradar fit-queue                 # pick the next postings to label (likely yes
 jobradar fit-score                 # score open jobs and upload the scores (only) to Databricks
 jobradar fit-publish               # upload a skills-only model for the daily cloud job
 jobradar fit-models                # registered model versions, scores and the champion
+jobradar fit-rollback              # put the previous champion back in the daily cloud job
 jobradar skills-index              # tag each open job with the skills it asks for (resume match)
 jobradar export-serving            # publish the website's views from gold to S3 (once a day)
 jobradar ask "QUESTION"            # ask the AI assistant; it answers with read-only SQL on gold
@@ -397,6 +398,21 @@ def cmd_fit_publish(args: argparse.Namespace, settings: Settings) -> int:
         + (f" (was {old}; that one is now 'previous')" if old and old != v.version else "")
     )
     return 0
+
+
+def cmd_fit_rollback(args: argparse.Namespace, settings: Settings) -> int:
+    """Republish the previous champion. Its alias swaps with the current one, so running it
+    again rolls forward. No retraining: the registered version is shipped exactly as it was."""
+    from mlflow.exceptions import MlflowException
+
+    from jobradar.fit.tracking import PREVIOUS, resolve
+
+    try:
+        resolve(PREVIOUS)
+    except MlflowException:
+        sys.exit("no previous champion to roll back to (only one version has been published)")
+    args.version = PREVIOUS
+    return cmd_fit_publish(args, settings)
 
 
 def cmd_fit_models(args: argparse.Namespace, settings: Settings) -> int:
@@ -836,6 +852,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     fp.add_argument("--bucket", help="default JOBRADAR_S3_BUCKET")
     sub.add_parser("fit-models", help="list registered fit model versions and the champion")
+    rb = sub.add_parser("fit-rollback", help="republish the previous champion fit model")
+    rb.add_argument("--bucket", help="default JOBRADAR_S3_BUCKET")
     ri = sub.add_parser("rag-index", help="build the search index over job descriptions")
     ri.add_argument("--env", choices=["dev", "prod"], default="prod")
     ak = sub.add_parser("ask", help="ask the AI assistant a question")
@@ -918,6 +936,7 @@ def main(argv: list[str] | None = None) -> int:
         "fit-score": cmd_fit_score,
         "fit-publish": cmd_fit_publish,
         "fit-models": cmd_fit_models,
+        "fit-rollback": cmd_fit_rollback,
         "skills-index": cmd_skills_index,
         "export-serving": cmd_export_serving,
         "ask": cmd_ask,

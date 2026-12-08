@@ -33,6 +33,8 @@ dev = [
     "anthropic[bedrock]>=0.70,<3",
     "mcp>=2.3,<3",
     "job-radar[mlops]",
+    # The laptop talks to Databricks (fit-train, fit-score); MLflow's install can drop it.
+    "job-radar[ml]",
 ]
 # What the API server needs, and nothing more (the image stays small; the embedding model
 # and FAISS are only needed where a search index exists, which is the laptop).
