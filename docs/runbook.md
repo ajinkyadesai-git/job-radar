@@ -237,9 +237,37 @@ jobradar fit-publish                     # newest version to S3 for tomorrow's r
 jobradar fit-publish --version 4         # or ship a specific version
 ```
 
-To browse the runs: `mlflow ui --backend-store-uri sqlite:///data/mlruns/mlflow.db`, then
-open http://127.0.0.1:5000. The daily scores carry the version that made them (`v4-l250`:
-registry version 4, 250 labels); models published before MLflow show a file hash instead.
+A bad model went out? Put the previous one back (no retraining; run it again to roll forward):
+
+```bash
+jobradar fit-rollback                    # republishes 'previous'; the two aliases swap
+```
+
+The daily scores carry the version that made them (`v4-l250`: registry version 4, 250
+labels); models published before MLflow show a file hash instead.
+
+### Seeing it in the MLflow UI
+
+```bash
+export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python   # Anaconda's old protobuf crashes the UI
+mlflow ui --backend-store-uri sqlite:///data/mlruns/mlflow.db --port 5050
+```
+
+Open http://127.0.0.1:5050 (not 5000: on a Mac, AirPlay Receiver owns port 5000 and answers
+403). Switch the toggle at the top left from **GenAI** to **Model training**.
+
+**A run:** job-radar-fit → Training runs → the run (named `fit-<features>-l<labels>`). The
+metrics are on the held-out day, against the role-family baseline; the parameters include a
+hash of the labels file, so a run can be reproduced; the `cloud_safe` tag is what
+`fit-publish` checks.
+
+![An MLflow run: held-out metrics vs the baseline, parameters, cloud_safe tag](images/mlflow-run.png)
+
+**The registry:** Model registry (left menu) → job-radar-fit. The **Aliased versions** column
+shows which version is `@champion` (what the daily run uses) and, after a second publish,
+`@previous` (what `fit-rollback` would restore).
+
+![The model registry: job-radar-fit, version 1 is the champion](images/mlflow-registry.png)
 
 Symptoms of trouble: the triage digest says "N of them have no fit score yet", or the daily
 run's "Score open jobs" step is orange (it is allowed to fail so the data still lands).

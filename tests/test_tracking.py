@@ -89,3 +89,30 @@ def test_only_types_from_trusted_packages_are_allowed():
     assert tracking.check_types(ok) == sorted(ok)
     with pytest.raises(ValueError, match="builtins.eval"):
         tracking.check_types([*ok, "builtins.eval"])
+
+
+def test_rollback_republishes_the_previous_champion_and_can_roll_forward(store, monkeypatch):
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-west-2")
+    cloud, report = train(skills_text="SQL")
+    for n in (60, 70):
+        tracking.log_training(cloud, report, features="skills", n_labels=n)  # versions 1, 2
+    with mock_aws():
+        s3 = boto3.client("s3", region_name="us-west-2")
+        s3.create_bucket(
+            Bucket="jr-test", CreateBucketConfiguration={"LocationConstraint": "us-west-2"}
+        )
+        with pytest.raises(SystemExit, match="no previous champion"):
+            main(["fit-rollback", "--bucket", "jr-test"])
+        main(["fit-publish", "--bucket", "jr-test", "--version", "1"])
+        main(["fit-publish", "--bucket", "jr-test", "--version", "2"])
+
+        assert main(["fit-rollback", "--bucket", "jr-test"]) == 0
+        meta = s3.head_object(Bucket="jr-test", Key=KEY)["Metadata"]
+        assert meta["model-version"] == "1"
+        assert (tracking.resolve("champion").version, tracking.resolve("previous").version) == (
+            1,
+            2,
+        )
+
+        assert main(["fit-rollback", "--bucket", "jr-test"]) == 0  # rolls forward again
+        assert s3.head_object(Bucket="jr-test", Key=KEY)["Metadata"]["model-version"] == "2"

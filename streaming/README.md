@@ -39,7 +39,13 @@ The first start downloads Spark's Kafka connector (about a minute). `--available
 what is in the topic and stops, the same trigger the daily Bronze step uses on Databricks.
 
 Redpanda Console at http://localhost:8088 shows the topic, each message and each consumer
-group's position (lag). `jobradar stream-poll --once --dry-run` prints events without Kafka.
+group's position (lag): Topics → job-postings → Messages. Each row is one event; the key is
+the posting, so every event for a job lands on the same partition, in order. Click a row's
+arrow to see the full JSON. `jobradar stream-poll --once --dry-run` prints events without
+Kafka.
+
+![Redpanda Console: the job-postings topic with a posted and a closed event](../docs/images/redpanda-topic.png)
+
 Stop with `docker compose -f streaming/docker-compose.yml down` (the data volume stays).
 
 ## Design decisions
