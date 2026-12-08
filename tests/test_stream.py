@@ -2,6 +2,7 @@
 
 import contextlib
 import json
+import sys
 from datetime import UTC, datetime
 
 from jobradar.config import BoardSource, Company
@@ -153,3 +154,39 @@ def test_the_consumer_commits_after_handling(tmp_path):
     assert handled == [("ashby:1", [])]  # alerted before its offset was committed
     assert c.log == [("subscribe", ("job-postings",)), ("commit", "ashby:1"),
                      ("commit", "ashby:2"), ("close",)]  # fmt: skip
+
+
+def test_a_job_put_back_on_the_board_is_marked_relisted(capsys):
+    """Dec 7: a Databricks role first posted Dec 4 reappeared and was announced as new."""
+    before = current_postings("ashby", ashby(("1", "Data Engineer", "Remote - US")))
+    board = ashby(("1", "Data Engineer", "Remote - US"), ("2", "Solutions Architect, Data", "US"),
+                  ("3", "Analytics Engineer", "Seattle, WA"))  # fmt: skip
+    board["jobs"][1]["publishedAt"] = "2026-12-04T19:56:39Z"  # 4 days before AT
+    board["jobs"][2]["publishedAt"] = "2026-12-08T14:00:00Z"  # 30 minutes before AT
+    old, new = diff("openai", "OpenAI", before, current_postings("ashby", board), AT)
+    assert old.relisted and old.first_published == "2026-12-04T19:56:39Z"
+    assert not new.relisted
+    if sys.platform != "darwin":  # no pop-up in CI
+        alerts.notify_mac(old)
+        alerts.notify_mac(new)
+        out = capsys.readouterr().out
+        assert "Re-listed (first posted Dec 4): Solutions Architect, Data" in out
+        assert "New job: Analytics Engineer" in out
+
+
+def test_events_from_before_the_relisted_field_still_read():
+    old_style = json.dumps(
+        {
+            "event_id": "x",
+            "event": POSTED,
+            "posting_key": "ashby:1",
+            "company": "openai",
+            "company_name": "OpenAI",
+            "title": "t",
+            "location": None,
+            "url": None,
+            "observed_at": "2026-12-08",
+        }
+    )
+    e = PostingEvent.from_json(old_style)
+    assert e.relisted is False and e.first_published is None

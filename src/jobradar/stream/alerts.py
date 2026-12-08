@@ -21,6 +21,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 from jobradar.stream.events import POSTED, TOPIC, PostingEvent
@@ -65,12 +66,22 @@ class SeenIds:
         self.path.write_text(json.dumps(self.ids))
 
 
+def _day(iso: str | None) -> str:
+    """'2026-12-04T14:56:39-05:00' -> 'Dec 4'."""
+    try:
+        d = datetime.fromisoformat((iso or "").replace("Z", "+00:00"))
+    except ValueError:
+        return "earlier"
+    return f"{d:%b} {d.day}"
+
+
 def notify_mac(e: PostingEvent) -> None:
     """A macOS notification, plus a line in the terminal (anywhere else: just the line)."""
-    line = f"New job: {e.title} at {e.company_name} ({e.location or 'location not given'}) {e.url}"
-    print(line, flush=True)
+    label = f"Re-listed (first posted {_day(e.first_published)})" if e.relisted else "New job"
+    where = e.location or "location not given"
+    print(f"{label}: {e.title} at {e.company_name} ({where}) {e.url}", flush=True)
     if sys.platform == "darwin":
-        msg = f"{e.title} ({e.location or ''})".replace('"', "'")
+        msg = f"{label}: {e.title} ({e.location or ''})".replace('"', "'")
         subprocess.run(["osascript", "-e", f'display notification "{msg}" with title '
                         f'"Job Radar: {e.company_name}"'], check=False)  # fmt: skip
 

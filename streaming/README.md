@@ -41,4 +41,5 @@ Stop with `docker compose -f streaming/docker-compose.yml down` (the data volume
 | A board that fails is skipped, not treated as empty | A 503 must not look like every job closing. |
 | Alerts commit offsets after handling, and dedupe on `event_id` | At-least-once delivery from Kafka, exactly-once alerts. |
 | Own consumer group per reader | Alerts and the Delta stream each keep their own position and can be replayed independently. |
+| A job reappearing with an old first-published date is marked `relisted` | Dec 7: a Databricks role first posted Dec 4 came back on the board and was announced as new; now the alert says "Re-listed (first posted Dec 4)". |
 | Same parser as the lakehouse | A posting's key matches silver and gold (`source:posting_id`). |
