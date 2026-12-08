@@ -1,4 +1,4 @@
-export type Reach = "Within reach" | "Stretch";
+export type Reach = "Within reach" | "Stretch" | "Not stated";
 
 export interface Job {
   posting_key: string;
@@ -10,6 +10,7 @@ export interface Job {
   seniority: string | null;
   years_required: number | null;
   reach: Reach | null;
+  reach_reason?: string | null;
   salary_min_yearly_usd: number | null;
   salary_max_yearly_usd: number | null;
   first_seen: string;

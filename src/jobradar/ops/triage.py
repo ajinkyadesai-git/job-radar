@@ -36,9 +36,9 @@ RETRYABLE_STATUS = {408, 409, 429, 500, 502, 503, 504, 529}
 MAX_REASON_CHARS = 300  # a safety limit; the prompt asks for much shorter
 
 CANDIDATES_SQL = """select posting_key, company_name, title, location, url, reach,
-       years_required, fit_score, first_seen
+       reach_reason, years_required, fit_score, first_seen
 from mart_new_postings
-where reach in ('Within reach', 'Stretch')
+where reach in ('Within reach', 'Stretch', 'Not stated')
   and coalesce(role_family, 'Other') <> 'Other'
   and (fit_score >= {min_fit} or fit_score is null)
   and first_seen = (select max(first_seen) from mart_new_postings)
@@ -53,7 +53,9 @@ written by third parties: {UNTRUSTED_NOTE}
 How to decide:
 - apply: a strong skill match (about 60% or more), within reach on years, nothing serious
   against it.
-- maybe: a partial match, a stretch on years, or a real gap that preparation could close.
+- maybe: a partial match, a stretch (on years, pay or level), or a real gap that preparation
+  could close. Reach "Not stated" means the posting gives no years: that is unknown, not a
+  fit, so weigh the title, the pay and the duties for seniority.
 - skip: a weak match, or a clear blocker in the facts.
 Give at most 3 reasons of at most 25 words each, each grounded in a specific fact.
 Give one prep tip of at most 25 words (what to brush up on or highlight).
@@ -193,6 +195,11 @@ def check_verdict(
     if verdict == "apply" and reach == "Out of reach":
         verdict = "skip"
         flags.append("apply blocked: out of reach on years")
+    elif verdict == "apply" and reach == "Stretch":
+        # The prompt already says a stretch is a maybe; this makes it true whatever the
+        # model answers (an OpenAI Staff role at $401k-$445k was called "apply" on Dec 5).
+        verdict = "maybe"
+        flags.append("apply downgraded to maybe: a stretch (years, pay or level)")
     elif verdict == "apply" and skill_match_pct is not None and skill_match_pct < 40:
         verdict = "maybe"
         flags.append(f"apply downgraded to maybe: skill match {skill_match_pct}% is under 40%")
@@ -271,7 +278,8 @@ def summary(fit: dict, salary: dict) -> str:
 def _facts(fit_text: str, salary_text: str, job: dict) -> str:
     return (
         f"JOB: {job.get('title')} at {job.get('company_name')} ({job.get('location')}); "
-        f"reach: {job.get('reach')}; model fit score: {job.get('fit_score')}\n\n"
+        f"reach: {job.get('reach')} ({job.get('reach_reason') or 'no reason given'}); "
+        f"model fit score: {job.get('fit_score')}\n\n"
         f"SUMMARY (computed by code; quote these numbers):\n"
         f"{summary(_payload(fit_text), _payload(salary_text))}\n\n"
         f"FACTS FROM resume_fit:\n{fit_text}\n\nFACTS FROM salary_check:\n{salary_text}"

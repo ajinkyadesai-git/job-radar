@@ -9,6 +9,11 @@ vars:
   # "Within reach", up to 3 + 2 = 5 are "Stretch", 6 or more are hidden.
   my_years_experience: 3
   stretch_years: 2
+  # Pay as a level signal: a posted midpoint this many percent above the median of similar
+  # open postings (same role family and level, at least pay_peer_min of them) is a Stretch,
+  # whatever the years say. Same comparison as the salary_check tool.
+  pay_stretch_pct: 40
+  pay_peer_min: 5
 
 model-paths: ["models"]
 macro-paths: ["macros"]

@@ -62,7 +62,8 @@ What the main columns mean:
   when the user asks what to apply to or what fits them.
 - mart_new_postings: the "Today" list: open US roles at the user's level at sponsors, new in
   the last 7 days, without visa blockers, asking at most 5 years; has fit_score,
-  years_required and reach ('Within reach' or 'Stretch').
+  years_required, reach ('Within reach', 'Stretch' or 'Not stated': no years given) and
+  reach_reason (why, in words).
 - dim_employer: one row per tracked company: open_postings, filings, certified_rate (0-1),
   median_filed_wage (yearly USD offered on H-1B filings), is_h1b_dependent_employer.
 - mart_sponsor_stats: per company and SOC occupation: filings, certified_rate, p25/median/p75

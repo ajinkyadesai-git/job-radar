@@ -239,7 +239,7 @@ def me() -> dict:
 def jobs_today(
     svc: Svc,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
-    reach: Literal["Within reach", "Stretch"] | None = None,
+    reach: Literal["Within reach", "Stretch", "Not stated"] | None = None,
     role_family: Literal[ROLE_FAMILIES] | None = None,  # type: ignore[valid-type]
 ) -> dict:
     """The Today list: new roles at sponsors, at your level, best fit first."""
@@ -401,7 +401,10 @@ if os.environ.get("JOBRADAR_WATCHDOG") == "1":
             if isinstance(event, dict) and event.get("action") == "kick":
                 from jobradar.ops.kick import run_from_environment as kick
 
-                return asdict(await run_in_threadpool(kick))
+                result = await run_in_threadpool(kick)
+                # One searchable line per decision (started or skipped, and why); no secrets.
+                print(f"kick: started={result.started} reason={result.reason}", flush=True)
+                return asdict(result)
             from jobradar.ops.watchdog import run_from_environment
 
             return asdict(await run_in_threadpool(run_from_environment))

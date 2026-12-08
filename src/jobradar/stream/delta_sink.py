@@ -65,17 +65,22 @@ def parse(kafka_df):
     """Kafka rows (key, value, partition, offset, timestamp) -> one typed row per event."""
     from pyspark.sql import functions as F
 
-    return kafka_df.select(
-        F.from_json(F.col("value").cast("string"), EVENT_SCHEMA).alias("e"),
-        F.col("partition").alias("kafka_partition"),
-        F.col("offset").alias("kafka_offset"),
-        F.col("timestamp").alias("kafka_timestamp"),
-    ).select(
-        "e.*",
-        F.to_timestamp("e.observed_at").alias("observed_ts"),
-        "kafka_partition",
-        "kafka_offset",
-        "kafka_timestamp",
+    return (
+        kafka_df.select(
+            F.from_json(F.col("value").cast("string"), EVENT_SCHEMA).alias("e"),
+            F.col("partition").alias("kafka_partition"),
+            F.col("offset").alias("kafka_offset"),
+            F.col("timestamp").alias("kafka_timestamp"),
+        )
+        .select(
+            "e.*",
+            F.to_timestamp("e.observed_at").alias("observed_ts"),
+            "kafka_partition",
+            "kafka_offset",
+            "kafka_timestamp",
+        )
+        # Events from before the relisted field existed carry none: treat them as not relisted.
+        .withColumn("relisted", F.coalesce(F.col("relisted"), F.lit(False)))
     )
 
 
@@ -185,7 +190,7 @@ def show(base: str | Path = "data/stream/delta") -> None:
     live.groupBy("company_name").agg(
         F.sum(F.col("is_open").cast("int")).alias("open"),
         F.sum((~F.col("is_open")).cast("int")).alias("closed"),
-        F.sum(F.col("relisted").cast("int")).alias("relisted"),
+        F.sum(F.coalesce(F.col("relisted"), F.lit(False)).cast("int")).alias("relisted"),
     ).orderBy(F.desc("open")).show(25, truncate=False)
     print("newest open postings:")
     live.where("is_open").orderBy(F.desc("posted_at")).select(

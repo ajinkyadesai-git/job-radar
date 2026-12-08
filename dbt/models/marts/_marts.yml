@@ -94,11 +94,22 @@ models:
       - name: role_family
         data_tests: [not_null]
       - name: reach
-        description: Within reach (asks up to my_years_experience) or Stretch (up to +stretch_years).
+        description: >
+          Within reach (asks up to my_years_experience), Stretch (asks more, pays
+          pay_stretch_pct% or more above similar postings, or is Senior with no years stated),
+          or Not stated (no years given; unknown is not a pass).
         data_tests:
+          - not_null
           - accepted_values:
               arguments:
-                values: ['Within reach', 'Stretch']
+                values: ['Within reach', 'Stretch', 'Not stated']
+      - name: reach_reason
+        description: Why the job got its reach, in words ("pays 70% above similar postings").
+        data_tests: [not_null]
+      - name: pay_vs_similar_pct
+        description: >
+          Posted pay midpoint versus the median midpoint of similar open US postings (same role
+          family and level, at least pay_peer_min of them), in percent; null without either.
 
   - name: audit_dropped_postings
     description: Open US postings dropped by a visa rule, with the phrase that matched.

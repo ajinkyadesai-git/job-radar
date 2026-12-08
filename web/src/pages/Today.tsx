@@ -99,6 +99,7 @@ function MyList({
             <option value="">Any</option>
             <option>Within reach</option>
             <option>Stretch</option>
+            <option>Not stated</option>
           </select>
         </label>
         <label>
@@ -134,9 +135,12 @@ function MyList({
               <dl className="job-facts">
                 <div>
                   <dt>Reach</dt>
-                  <dd className={j.reach === "Within reach" ? "reach-in" : "reach-stretch"}>
+                  <dd
+                    className={j.reach === "Within reach" ? "reach-in" : "reach-stretch"}
+                    title={j.reach_reason ?? undefined}
+                  >
                     {j.reach ?? "Not stated"}
-                    {j.years_required ? ` (${j.years_required} yrs)` : ""}
+                    {j.reach_reason ? ` (${j.reach_reason})` : ""}
                   </dd>
                 </div>
                 <div>

@@ -97,7 +97,8 @@ def build_server(backend: Backend) -> MCPServer:
     ) -> str:
         """New US jobs at H-1B sponsors at my level, best fit first.
 
-        reach: "Within reach" (asks up to 3 years) or "Stretch" (4-5 years).
+        reach: "Within reach" (asks up to 3 years), "Stretch" (4-5 years, pay well above
+        similar postings, or Senior with no years stated) or "Not stated" (no years given).
         role_family: one of Data / BI / AI, Software, Integration / solutions,
         Business systems / ERP, Technical program / product, Other.
         """

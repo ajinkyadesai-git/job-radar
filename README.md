@@ -175,8 +175,18 @@ jobradar eval --regrade evals/results/<run>.jsonl   # re-grade saved answers for
 After each green run, a fixed workflow (not a free agent loop) judges up to 10 new jobs as
 apply, maybe or skip with one forced Haiku tool call each: a $0.05 cost cap checked before every
 call, exponential backoff retries, schema and fact checks (an out-of-reach job can't be
-"apply"), one trace line per job, and an automatic end date. Code writes the numbers; the model
-writes the judgment.
+"apply", and a stretch is at most "maybe"), one trace line per job, and an automatic end date.
+Code writes the numbers; the model writes the judgment.
+
+**When the agent got it wrong (Dec 5, 2026).** Triage said "apply" to an OpenAI "Data
+Scientist" role that was really Staff level at $401k-$445k. Tracing it found three gaps in the
+rules, not the model: the level came only from the title (the description opened "We're hiring
+a Staff Data Scientist"); pay 70% above similar postings didn't count as a level signal; and a
+posting with no years counted as 0 years, so "Within reach". 126 of the 242 "Within reach" jobs
+that day stated no years. The fix reads the level from the opening lines, makes a pay outlier
+(40%+ above similar postings) a Stretch, labels missing years "Not stated", gives every job a
+`reach_reason`, enforces stretch-means-maybe in code, and adds a dbt test that fails if the Today
+list ever breaks these rules again.
 
 ### Serving and operations
 
