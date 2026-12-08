@@ -123,8 +123,9 @@ in the daily job. On a held-out later day, PR-AUC 0.75 and 5 of the top 10 were 
 Every retrain is an **MLflow** run and a registered version: parameters, held-out PR-AUC and
 precision at 10 against a baseline, and a hash of the labels. The daily job runs only the
 version with the **champion** alias, each score names its version, and `jobradar fit-rollback`
-puts the previous champion back. Models are saved with **skops**, which loads only trusted
-types. Details and screenshots: [runbook section 11](docs/runbook.md).
+puts the previous champion back. A daily **drift check** compares the open jobs with the
+champion's first day (PSI per feature) and the triage email says when to retrain. Models are
+saved with **skops**, which loads only trusted types. Details and screenshots: [runbook section 11](docs/runbook.md).
 
 ![MLflow run for the fit model](docs/images/mlflow-run.png)
 
@@ -275,7 +276,7 @@ and fill it in, then `make ingest`, `jobradar ask "..."` or `make serve` (API do
 | 6 | MCP server, daily triage, web app with resume match | Done; v1.0 demo next |
 | CR19 | Privacy-safe usage counts, feedback box, owner Usage page, readable link | Done |
 | Streaming | Kafka (Redpanda) events for new postings at tier A companies, alerts within ~15 minutes ([streaming/README.md](streaming/README.md)); Spark Structured Streaming from Kafka into Delta (`posting_events`, `live_postings`, exactly once) | Done |
-| MLOps | MLflow on the laptop: every `fit-train` is a tracked run (params, PR-AUC, P@10, report) and a registered version; `fit-publish` ships one cloud-safe version and sets the `champion` alias (the old one becomes `previous`); `fit-rollback` swaps them back; scores name their version; models saved with skops, not pickle | Done (drift check next) |
+| MLOps | MLflow on the laptop: every `fit-train` is a tracked run (params, PR-AUC, P@10, report) and a registered version; `fit-publish` ships one cloud-safe version and sets the `champion` alias (the old one becomes `previous`); `fit-rollback` swaps them back; scores name their version; daily drift check (PSI vs the champion's first day) in the run log and triage email; models saved with skops, not pickle | Done |
 | Next | "Who sponsors my job?" lookup for all professions; pipeline metrics | Planned |
 
 ## Data and ethics

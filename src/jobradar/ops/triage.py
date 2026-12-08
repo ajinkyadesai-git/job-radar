@@ -126,6 +126,7 @@ class TriageRun:
     jobs: list[JobTriage] = field(default_factory=list)
     candidates: int = 0
     unscored: int = 0  # candidates with no fit score yet (ranked by skill match instead)
+    drift_note: str = ""  # set when today's drift check found a shift worth retraining for
     stopped_reason: str = ""
     cost_usd: float = 0.0
     seconds: float = 0.0
@@ -462,6 +463,8 @@ def digest(run: TriageRun) -> str:
             "match instead. Check the 'Score open jobs' step of today's daily run, and that a "
             "model was published (jobradar fit-publish).",
         ]
+    if run.drift_note:
+        lines += ["", f"Model check: {run.drift_note}"]
     if not run.jobs and not run.stopped_reason:
         lines += [
             "",
@@ -529,3 +532,16 @@ def publish(run: TriageRun, out_dir, storage=None, sns=None, topic_arn: str | No
             Message=text,
         )
     return folder
+
+
+def drift_note(storage, run_date: str) -> str:
+    """Today's drift summary when the shift is moderate or significant, else empty."""
+    import json
+
+    from jobradar.fit.drift import report_key, summary
+
+    raw = storage.get_bytes(report_key(run_date)) if storage is not None else None
+    if not raw:
+        return ""
+    report = json.loads(raw)
+    return summary(report) if report.get("level") in ("moderate", "significant") else ""

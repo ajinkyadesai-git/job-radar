@@ -246,6 +246,20 @@ jobradar fit-rollback                    # republishes 'previous'; the two alias
 The daily scores carry the version that made them (`v4-l250`: registry version 4, 250
 labels); models published before MLflow show a file hash instead.
 
+### Drift: is the job market still the one the model was published into?
+
+After scoring, the daily run profiles today's open jobs (role family, seniority, skills
+matched, and the scores the model gave). The champion's first day is its reference; each
+later day is compared with it by **PSI** (population stability index), one per feature:
+under 0.10 stable, 0.10 to 0.25 moderate, 0.25 or more significant. The daily run prints one
+line in the "Score open jobs" step and a yellow **Model drift** warning when it's significant;
+the triage email adds a "Model check:" line when it's moderate or worse. Only shares are
+stored: `ops/model/drift_reference/<version>.json` and `ops/drift/run_date=<day>/drift.json`.
+
+What to do on "significant": label a day or two of recent jobs (`jobradar fit-queue`), then
+`jobradar fit-train`, compare with `jobradar fit-models`, and `jobradar fit-publish` if it's
+better. A new champion starts its own reference the next morning.
+
 ### Seeing it in the MLflow UI
 
 ```bash
