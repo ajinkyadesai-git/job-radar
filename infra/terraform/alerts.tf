@@ -67,8 +67,19 @@ resource "aws_iam_role_policy" "watchdog" {
         Action   = "sns:Publish"
         Resource = aws_sns_topic.alerts.arn
       },
+      {
+        # The GitHub token that starts the daily workflow (kick.py). Its own path, outside
+        # /job-radar/prod/, so the public API function can never read it.
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter${local.kick_token_param}"
+      },
     ]
   })
+}
+
+locals {
+  kick_token_param = "/job-radar/ops/github-dispatch-token"
 }
 
 resource "aws_cloudwatch_log_group" "watchdog" {
@@ -94,6 +105,8 @@ resource "aws_lambda_function" "watchdog" {
       JOBRADAR_S3_BUCKET        = aws_s3_bucket.raw.bucket
       JOBRADAR_S3_PREFIX        = "prod"
       JOBRADAR_ALERT_TOPIC_ARN  = aws_sns_topic.alerts.arn
+      JOBRADAR_KICK_TOKEN_PARAM = local.kick_token_param
+      JOBRADAR_GITHUB_REPO      = "ajinkyadesai-git/job-radar"
     }
   }
 
@@ -121,6 +134,28 @@ resource "aws_lambda_permission" "watchdog_schedule" {
   function_name = aws_lambda_function.watchdog.function_name
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.watchdog_daily.arn
+}
+
+# Every day at 14:17 UTC (6:17 am PST / 7:17 am PDT): start the daily GitHub workflow on
+# time. GitHub's own cron started it 7-8 hours late most days and skipped Dec 7 entirely; it
+# stays as a fallback, and both sides skip if a run already succeeded today.
+resource "aws_cloudwatch_event_rule" "daily_kick" {
+  name                = "job-radar-daily-kick"
+  schedule_expression = "cron(17 14 * * ? *)"
+}
+
+resource "aws_cloudwatch_event_target" "daily_kick" {
+  rule  = aws_cloudwatch_event_rule.daily_kick.name
+  arn   = aws_lambda_function.watchdog.arn
+  input = jsonencode({ action = "kick" })
+}
+
+resource "aws_lambda_permission" "daily_kick" {
+  statement_id  = "AllowDailyKick"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.watchdog.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.daily_kick.arn
 }
 
 # --- Alarms: email if a function errors (the watchdog failing silently would be worst) --
