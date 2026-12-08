@@ -69,6 +69,17 @@ CASE
 END
 {%- endmacro %}
 
+{#
+  The level a posting states in its opening lines when its title gives none: "We're hiring
+  a Staff Data Scientist" under the title "Data Scientist, Experimentation Partnerships"
+  (OpenAI, Dec 5 2026: the title read as mid-level, the job was Staff at $401k-$445k).
+  Only a level right after a hiring phrase counts, so "Reporting to the Senior Manager" and
+  "Lead sourcing for..." do not; "lead" is left out because it is usually a verb.
+  stg_postings looks only at the first 500 characters. Returns the phrase, or ''.
+#}
+{% macro description_level_regex() -%}
+'(?i)\\b(?:hiring|looking for|seeking|searching for|recruiting|in search of)\\s+(?:a |an |our )?(?:staff|principal|senior|sr\\.?)\\s+(?:[a-z/&-]+\\s+){0,3}?(?:scientist|engineer|analyst|developer|architect|consultant|manager|researcher)\\b'
+{%- endmacro %}
 
 {#
   Visa rules on the posting text (CR11). Each regex finds just the phrase; stg_postings then

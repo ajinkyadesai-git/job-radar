@@ -27,9 +27,21 @@ select
     case when board_enabled then closed_on else coalesce(closed_on, last_seen) end as closed_on,
     {{ is_us_location('location') }}                      as is_us,
     {{ role_family('title') }}                            as role_family,
-    {{ seniority('title') }}                              as seniority,
+    -- The title's level; when the title gives none, the level the opening lines state.
+    case
+        when {{ seniority('title') }} <> 'Mid or not stated' then {{ seniority('title') }}
+        when level_hit rlike '(?i)\\b(staff|principal)\\b' then 'Staff / principal'
+        when level_hit <> '' then 'Senior'
+        else 'Mid or not stated'
+    end                                                   as seniority,
+    case
+        when {{ seniority('title') }} <> 'Mid or not stated' then 'title'
+        when level_hit <> '' then 'description'
+    end                                                   as seniority_source,
+    nullif(level_hit, '')                                 as level_in_description,
     {{ is_intern('title', 'employment_type') }}           as is_intern,
-    {{ is_target_level('title') }}                        as is_target_level,
+    {{ is_target_level('title') }}
+        and not level_hit rlike '(?i)\\b(staff|principal)\\b' as is_target_level,
     {{ years_required('description_text') }}              as years_required,
     {{ with_context('description_text', 'visa_hit') }}    as visa_blocker_match,
     visa_hit <> ''                                        as has_visa_blocker,
@@ -55,7 +67,9 @@ from (
         p.*,
         coalesce(c.enabled, true)                                                      as board_enabled,
         regexp_extract(coalesce(description_text, ''), {{ visa_blocker_regex() }}, 1) as visa_hit,
-        regexp_extract(coalesce(description_text, ''), {{ perm_ad_regex() }}, 1)       as perm_hit
+        regexp_extract(coalesce(description_text, ''), {{ perm_ad_regex() }}, 1)       as perm_hit,
+        regexp_extract(substring(coalesce(description_text, ''), 1, 500),
+                       {{ description_level_regex() }}, 0)                             as level_hit
     from {{ source('silver', 'postings') }} as p
     left join {{ ref('companies') }} as c on c.slug = p.company
 )

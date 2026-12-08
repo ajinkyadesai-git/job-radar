@@ -91,6 +91,31 @@ unit_tests:
         - { posting_key: "ashby:r3", is_us: true, role_family: Data / BI / AI, seniority: Mid or not stated, is_intern: false, is_fte_or_contract: true, is_target_level: true, has_visa_blocker: false, is_perm_style_ad: false }
         - { posting_key: "ashby:a4", is_us: true, role_family: Data / BI / AI, seniority: Mid or not stated, is_intern: false, is_fte_or_contract: true, is_target_level: true, has_visa_blocker: false, is_perm_style_ad: false }
 
+  - name: level_from_the_opening_lines
+    description: >
+      When the title gives no level, a level right after a hiring phrase in the first 500
+      characters counts (Staff+ leaves the target list); a level elsewhere in the text, or one
+      that isn't a hiring phrase, does not. The title wins when it states a level.
+    model: stg_postings
+    given:
+      - input: ref('companies')
+        rows:
+          - { slug: cursor, enabled: false }
+      - input: source('silver', 'postings')
+        rows:
+          - { source: ashby, posting_id: l1, title: "Data Scientist, Experimentation Partnerships", location: "San Francisco, CA", employment_type: null, description_text: "About the Role\n\nWe're hiring a Staff Data Scientist in San Francisco to help product teams." }
+          - { source: ashby, posting_id: l2, title: "Software Engineer, Safety", location: "San Francisco, CA", employment_type: null, description_text: "About the Role\n\nWe're looking for a senior software engineer to own the data flywheel." }
+          - { source: greenhouse, posting_id: l3, title: "Curriculum Manager, Product", location: "New York, NY", employment_type: null, description_text: "Reporting to the Senior Manager, Sales Enablement, you'll work across teams." }
+          - { source: ashby, posting_id: l4, title: "Technical Sourcer", location: "San Francisco, CA", employment_type: null, description_text: "Lead sourcing for Engineering Manager and Staff roles." }
+          - { source: greenhouse, posting_id: l5, title: Senior Data Engineer, location: "Austin, TX", employment_type: null, description_text: "We are hiring a Staff Data Engineer." }
+    expect:
+      rows:
+        - { posting_key: "ashby:l1", seniority: Staff / principal, seniority_source: description, is_target_level: false }
+        - { posting_key: "ashby:l2", seniority: Senior, seniority_source: description, is_target_level: true }
+        - { posting_key: "greenhouse:l3", seniority: Mid or not stated, seniority_source: null, is_target_level: true }
+        - { posting_key: "ashby:l4", seniority: Mid or not stated, seniority_source: null, is_target_level: true }
+        - { posting_key: "greenhouse:l5", seniority: Senior, seniority_source: title, is_target_level: false }
+
   - name: years_required_from_description
     description: Largest "N years" figure in the description; ranges take the low end; 120 years is ignored.
     model: stg_postings

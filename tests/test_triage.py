@@ -136,6 +136,11 @@ def test_guardrails_keep_the_verdict_consistent_with_the_facts():
     assert ok["verdict"] == "skip" and "out of reach" in flags[0]
     ok, flags = check_verdict(apply, None, 25)
     assert ok["verdict"] == "maybe" and "25%" in flags[0]
+    # Dec 5: a Staff role at $401k-$445k came back "apply"; a stretch is at most a maybe.
+    ok, flags = check_verdict(apply, "Stretch", 90)
+    assert ok["verdict"] == "maybe" and "stretch" in flags[0]
+    ok, flags = check_verdict(apply, "Not stated", 90)  # unknown years: the model decides
+    assert ok["verdict"] == "apply" and flags == []
     long = {"verdict": "Maybe", "reasons": ["a" * 500, "b", "c", "d"], "prep_tip": "t"}
     ok, _ = check_verdict(long, "Stretch", 70)
     assert ok["verdict"] == "maybe" and len(ok["reasons"]) == 3 and len(ok["reasons"][0]) <= 300

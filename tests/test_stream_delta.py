@@ -91,3 +91,13 @@ def test_one_row_per_posting_even_with_two_events_in_a_batch(spark, tmp_path):
     rows = live(spark, sink)
     assert len(rows) == 1 and rows["ashby:c"].is_open is False
     assert events_count(spark, sink) == 2
+
+
+def test_older_events_without_relisted_count_as_not_relisted(spark):
+    value = {"event_id": "x", "event": POSTED, "posting_key": "ashby:d", "company": "openai",
+             "observed_at": "2026-12-07T20:00:00+00:00"}  # fmt: skip
+    df = spark.createDataFrame(
+        [(json.dumps(value).encode(), 0, 0, datetime(2026, 12, 7))],
+        "value BINARY, partition INT, offset LONG, timestamp TIMESTAMP",
+    )
+    assert parse(df).collect()[0].relisted is False

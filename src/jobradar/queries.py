@@ -10,11 +10,11 @@ ROLE_FAMILIES = (
     "Data / BI / AI", "Software", "Integration / solutions", "Business systems / ERP",
     "Technical program / product", "Other",
 )  # fmt: skip
-REACH = ("Within reach", "Stretch")
+REACH = ("Within reach", "Stretch", "Not stated")
 TODAY_COLUMNS = (
     "posting_key, company_name, title, location, url, role_family, seniority, "
-    "years_required, reach, salary_min_yearly_usd, salary_max_yearly_usd, first_seen, "
-    "company_lca_filings, company_median_filed_wage, fit_score"
+    "years_required, reach, reach_reason, salary_min_yearly_usd, salary_max_yearly_usd, "
+    "first_seen, company_lca_filings, company_median_filed_wage, fit_score"
 )
 
 
