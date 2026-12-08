@@ -650,6 +650,46 @@ def cmd_mcp(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_stream_poll(args: argparse.Namespace, settings: Settings) -> int:
+    """Check the tier A boards and send each change to Kafka (streaming/README.md)."""
+    from jobradar.stream.poller import (
+        JsonState,
+        KafkaSink,
+        PrintSink,
+        fetch_board,
+        poll_once,
+        run_forever,
+    )  # fmt: skip
+
+    companies = [c for c in load_companies(settings.companies_file).enabled() if c.tier == "A"]
+    if not companies:
+        sys.exit("No tier A companies in the company list: mark some with `tier: A`.")
+    client = PoliteClient(requests_per_second=1.0, user_agent=settings.user_agent)
+    state = JsonState(args.state)
+    sink = PrintSink() if args.dry_run else KafkaSink(args.bootstrap)
+    fetch = lambda c: fetch_board(client, c)  # noqa: E731
+    print(f"Watching {len(companies)} companies: {', '.join(c.name for c in companies)}")
+    if args.once:
+        r = poll_once(companies, state, sink, fetch)
+        print(f"{len(r.events)} event(s); first check (remembered, not reported): "
+              f"{', '.join(r.seeded) or 'none'}; failed: {r.failed or 'none'}")  # fmt: skip
+        return 0
+    run_forever(companies, state, sink, fetch, every_s=args.every)
+    return 0
+
+
+def cmd_stream_alerts(args: argparse.Namespace, settings: Settings) -> int:
+    """Read Kafka in the "alerts" consumer group and alert on new jobs that fit."""
+    import contextlib
+
+    from jobradar.stream.alerts import SeenIds, run
+
+    print("Waiting for new postings (Ctrl+C to stop)...")
+    with contextlib.suppress(KeyboardInterrupt):
+        run(SeenIds(args.seen), bootstrap=args.bootstrap)
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace, settings: Settings) -> int:
     import uvicorn
 
@@ -757,6 +797,16 @@ def main(argv: list[str] | None = None) -> int:
     tr.add_argument("--resume", default="data/resume/resume.txt", help="used only for skill names")
     sp = sub.add_parser("skills-profile", help="print the skill names found in the resume")
     sp.add_argument("--resume", default="data/resume/resume.txt")
+    sp_poll = sub.add_parser("stream-poll", help="check tier A boards; send changes to Kafka")
+    sp_poll.add_argument("--once", action="store_true", help="one check, then exit")
+    sp_poll.add_argument("--every", type=int, default=900, help="seconds between checks")
+    sp_poll.add_argument("--dry-run", action="store_true", help="print events, no Kafka")
+    sp_poll.add_argument("--state", default="data/stream/poller_state.json")
+    sp_poll.add_argument("--bootstrap", default="localhost:19092")
+    sp_alerts = sub.add_parser("stream-alerts", help="read Kafka; alert on new jobs that fit")
+    sp_alerts.add_argument("--seen", default="data/stream/alerted_ids.json")
+    sp_alerts.add_argument("--bootstrap", default="localhost:19092")
+
     sv = sub.add_parser("serve", help="run the API locally (FastAPI on uvicorn)")
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8000)
@@ -790,6 +840,8 @@ def main(argv: list[str] | None = None) -> int:
         "eval": cmd_eval,
         "eval-compare": cmd_eval_compare,
         "serve": cmd_serve,
+        "stream-poll": cmd_stream_poll,
+        "stream-alerts": cmd_stream_alerts,
         "mcp": cmd_mcp,
         "triage": cmd_triage,
         "skills-profile": cmd_skills_profile,

@@ -1,0 +1,47 @@
+# Job Radar streaming, on the laptop: Kafka (Redpanda, Kafka-compatible, one container) plus a
+# web console to watch topics. Free; uses about 1 GB of memory.
+#
+#   docker compose -f streaming/docker-compose.yml up -d
+#   open http://localhost:8088          (Redpanda Console: topics, messages, consumer groups)
+#   docker compose -f streaming/docker-compose.yml down     (keeps the data volume)
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.7
+    command:
+      - redpanda start
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+      - --mode dev-container
+      - --smp 1
+      - --memory 1G
+    ports:
+      - "19092:19092"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Creates the topic once: 3 partitions, events keyed by posting so each posting stays in order.
+  topics:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.7
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["rpk topic create job-postings --partitions 3 -X brokers=redpanda:9092 || true"]
+
+  console:
+    image: docker.redpanda.com/redpandadata/console:v2.7.2
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "8088:8080"
+
+volumes:
+  redpanda-data:
