@@ -478,7 +478,34 @@ def cmd_fit_score(args: argparse.Namespace, settings: Settings) -> int:
     print(f"scored {n} open jobs with model {version}; uploaded to {SCORES_TABLE}")
     for _, r in top.iterrows():
         print(f"  {r['score']:.2f}  {r['company']}: {r['title']}")
+    if args.model == "s3":
+        _drift(args, settings, pipe, cands, scores, version)
     return 0
+
+
+def _drift(args, settings, pipe, cands, scores, version: str) -> None:
+    """Compare today's scored jobs with the champion's first day (jobradar.fit.drift).
+    Never fails the run: drift is a signal for me, not a reason to stop the data."""
+    from datetime import UTC, datetime
+
+    from jobradar.fit import drift
+    from jobradar.fit.model import resume_scores
+    from jobradar.ingest.storage import S3Storage
+
+    try:
+        storage = S3Storage(_bucket(args, settings), "prod", settings.aws_region)
+        run_date = datetime.now(UTC).date().isoformat()
+        report = drift.check(storage, cands, scores, resume_scores(pipe, cands), version, run_date)
+    except Exception as e:  # noqa: BLE001
+        print(f"drift check skipped: {e}")
+        return
+    if report is None:
+        print(f"drift: first day for model {version}; today's jobs are its reference")
+        return
+    line = drift.summary(report)
+    print(line)
+    if report["level"] == "significant":
+        print(f"::warning title=Model drift::{line}")
 
 
 def cmd_skills_index(args: argparse.Namespace, settings: Settings) -> int:
@@ -705,8 +732,14 @@ def cmd_triage(args: argparse.Namespace, settings: Settings) -> int:
     if args.dest == "s3":
         import boto3
 
+        from jobradar.ops.triage import drift_note
+
         storage = _store(settings)
         sns = boto3.client("sns", region_name=settings.aws_region)
+        try:
+            run.drift_note = drift_note(storage, run.run_date)
+        except Exception as e:  # noqa: BLE001
+            print(f"drift note skipped: {e}")
     folder = publish(
         run, args.out, storage=storage, sns=sns,
         topic_arn=os.environ.get("JOBRADAR_DIGEST_TOPIC_ARN") if args.email else None,
