@@ -256,7 +256,8 @@ and fill it in, then `make ingest`, `jobradar ask "..."` or `make serve` (API do
 | 5 | FastAPI, Docker, Terraform, CD to Lambda, alerts | Done |
 | 6 | MCP server, daily triage, web app with resume match | Done; v1.0 demo next |
 | CR19 | Privacy-safe usage counts, feedback box, owner Usage page, readable link | Done |
-| Next | "Who sponsors my job?" lookup for all professions; Kafka events and pipeline metrics; model comparison with MLflow | Planned |
+| Streaming | Kafka (Redpanda) events for new postings at tier A companies, alerts within ~15 minutes ([streaming/README.md](streaming/README.md)); Spark Structured Streaming into Delta next | In progress |
+| Next | "Who sponsors my job?" lookup for all professions; pipeline metrics; model tracking and drift with MLflow | Planned |
 
 ## Data and ethics
 

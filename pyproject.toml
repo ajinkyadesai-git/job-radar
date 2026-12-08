@@ -45,6 +45,10 @@ api = [
     "sqlglot>=25",
     "databricks-sql-connector>=3.3,<5",
 ]
+# Streaming on the laptop (Kafka client); see streaming/README.md.
+stream = [
+    "confluent-kafka>=2.5,<3",
+]
 dol = [
     "pandas>=2.2,<3",
     "python-calamine>=0.2",
