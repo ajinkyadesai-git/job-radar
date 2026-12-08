@@ -678,6 +678,23 @@ def cmd_stream_poll(args: argparse.Namespace, settings: Settings) -> int:
     return 0
 
 
+def cmd_stream_delta(args: argparse.Namespace, settings: Settings) -> int:
+    """Spark Structured Streaming: Kafka job-postings -> Delta (streaming/README.md)."""
+    import contextlib
+
+    from jobradar.stream import delta_sink
+
+    if args.show:
+        delta_sink.show(args.path)
+        return 0
+    query = delta_sink.run(args.path, args.bootstrap, available_now=args.available_now)
+    print(f"Streaming job-postings into Delta at {args.path} (Ctrl+C to stop)...")
+    with contextlib.suppress(KeyboardInterrupt):
+        query.awaitTermination()
+    query.stop()
+    return 0
+
+
 def cmd_stream_alerts(args: argparse.Namespace, settings: Settings) -> int:
     """Read Kafka in the "alerts" consumer group and alert on new jobs that fit."""
     import contextlib
@@ -803,6 +820,12 @@ def main(argv: list[str] | None = None) -> int:
     sp_poll.add_argument("--dry-run", action="store_true", help="print events, no Kafka")
     sp_poll.add_argument("--state", default="data/stream/poller_state.json")
     sp_poll.add_argument("--bootstrap", default="localhost:19092")
+    sp_delta = sub.add_parser("stream-delta", help="Spark: stream Kafka events into Delta tables")
+    sp_delta.add_argument("--path", default="data/stream/delta", help="where the Delta tables live")
+    sp_delta.add_argument("--bootstrap", default="localhost:19092")
+    sp_delta.add_argument("--available-now", action="store_true",
+                          help="process what's in the topic, then stop")  # fmt: skip
+    sp_delta.add_argument("--show", action="store_true", help="print what the tables hold")
     sp_alerts = sub.add_parser("stream-alerts", help="read Kafka; alert on new jobs that fit")
     sp_alerts.add_argument("--seen", default="data/stream/alerted_ids.json")
     sp_alerts.add_argument("--bootstrap", default="localhost:19092")
@@ -842,6 +865,7 @@ def main(argv: list[str] | None = None) -> int:
         "serve": cmd_serve,
         "stream-poll": cmd_stream_poll,
         "stream-alerts": cmd_stream_alerts,
+        "stream-delta": cmd_stream_delta,
         "mcp": cmd_mcp,
         "triage": cmd_triage,
         "skills-profile": cmd_skills_profile,

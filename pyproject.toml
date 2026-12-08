@@ -49,6 +49,11 @@ api = [
 stream = [
     "confluent-kafka>=2.5,<3",
 ]
+# Spark Structured Streaming from Kafka into Delta on the laptop (needs Java 17+).
+stream-spark = [
+    "pyspark>=4.0.1,<4.1",
+    "delta-spark>=4.0,<4.1",
+]
 dol = [
     "pandas>=2.2,<3",
     "python-calamine>=0.2",
