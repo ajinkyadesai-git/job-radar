@@ -12,6 +12,7 @@ jobradar fit-train                 # train the fit model on your labels and repo
 jobradar fit-queue                 # pick the next postings to label (likely yes, unsure, random)
 jobradar fit-score                 # score open jobs and upload the scores (only) to Databricks
 jobradar fit-publish               # upload a skills-only model for the daily cloud job
+jobradar fit-models                # registered model versions, scores and the champion
 jobradar skills-index              # tag each open job with the skills it asks for (resume match)
 jobradar export-serving            # publish the website's views from gold to S3 (once a day)
 jobradar ask "QUESTION"            # ask the AI assistant; it answers with read-only SQL on gold
@@ -296,6 +297,24 @@ def cmd_fit_train(args: argparse.Namespace, settings: Settings) -> int:
     print("pushes toward skip: ", ", ".join(report.top_skip_terms[:10]))
     print(f"features: {args.features} ({'laptop only' if resume else 'safe for the cloud'})")
     print(f"saved {out}/fit_model.joblib and {out}/fit_report.json (git-ignored)")
+    if not args.no_track:
+        try:
+            from jobradar.fit.tracking import labels_fingerprint, log_training
+        except ImportError:
+            print("not tracked: pip install -e '.[mlops]' to log runs in MLflow")
+            return 0
+        v = log_training(
+            pipe,
+            report,
+            features=args.features,
+            n_labels=len(labels),
+            labels_sha=labels_fingerprint(args.labels),
+        )
+        print(
+            f"MLflow: run {v.run_id[:8]}, registered job-radar-fit version {v.version} "
+            f"({'cloud safe' if v.cloud_safe else 'laptop only'}); "
+            f"publish it with jobradar fit-publish --version {v.version}"
+        )
     return 0
 
 
@@ -341,28 +360,64 @@ def _bucket(args: argparse.Namespace, settings: Settings) -> str:
 
 
 def cmd_fit_publish(args: argparse.Namespace, settings: Settings) -> int:
-    """Upload the trained model for the daily cloud job, refusing any model holding the resume."""
-    from pathlib import Path
+    """Upload a registered model version for the daily cloud job and make it the champion.
+
+    Refuses any model holding resume text. The uploaded file says which version it is, so the
+    daily scores name the model that made them."""
+    import io
 
     import boto3
     import joblib
 
-    from jobradar.fit.labels import read_labels
     from jobradar.fit.model import holds_resume
+    from jobradar.fit.tracking import MODEL_NAME, load, promote, resolve
 
-    model_file = Path(args.model) / "fit_model.joblib"
-    if holds_resume(joblib.load(model_file)):
-        sys.exit("model contains resume text; retrain with --features skills, then publish")
-    n_labels = len(read_labels(args.labels))
+    v = resolve(args.version)
+    pipe = load(v)
+    if not v.cloud_safe or holds_resume(pipe):
+        sys.exit(f"version {v.version} contains resume text; publish a --features skills model")
+    body = io.BytesIO()
+    joblib.dump(pipe, body)
     key = f"prod/{MODEL_KEY}"
     boto3.client("s3", region_name=settings.aws_region).put_object(
         Bucket=_bucket(args, settings),
         Key=key,
-        Body=model_file.read_bytes(),
-        Metadata={"n-labels": str(n_labels)},
+        Body=body.getvalue(),
+        Metadata={
+            "n-labels": str(v.n_labels),
+            "model-version": str(v.version),
+            "mlflow-run-id": v.run_id,
+        },
         ServerSideEncryption="AES256",
     )
-    print(f"published {model_file} ({n_labels} labels) to s3://{_bucket(args, settings)}/{key}")
+    old = promote(v)
+    print(f"published {MODEL_NAME} version {v.version} ({v.n_labels} labels) to s3://.../{key}")
+    print(
+        f"champion: version {v.version}"
+        + (f" (was {old}; that one is now 'previous')" if old and old != v.version else "")
+    )
+    return 0
+
+
+def cmd_fit_models(args: argparse.Namespace, settings: Settings) -> int:
+    from jobradar.fit.tracking import versions
+
+    rows = versions()
+    if not rows:
+        print("no registered versions yet: run jobradar fit-train")
+        return 0
+    print(
+        f"{'version':>7}  {'aliases':<18}{'cloud':<7}{'labels':>6}  "
+        f"{'PR-AUC':>6}  {'P@10':>5}  test day"
+    )
+    for v in rows:
+        pr = v.metrics.get("model_pr_auc")
+        p10 = v.metrics.get("model_precision_at_10")
+        print(
+            f"{v.version:>7}  {','.join(v.aliases) or '-':<18}{'yes' if v.cloud_safe else 'no':<7}"
+            f"{v.n_labels:>6}  {'-' if pr is None else f'{pr:.3f}':>6}  "
+            f"{'-' if p10 is None else f'{p10:.1f}':>5}  {v.test_days}"
+        )
     return 0
 
 
@@ -385,14 +440,17 @@ def cmd_fit_score(args: argparse.Namespace, settings: Settings) -> int:
         )
         model_file = Path(tempfile.mkdtemp()) / "fit_model.joblib"
         model_file.write_bytes(obj["Body"].read())
-        n_labels = int(obj.get("Metadata", {}).get("n-labels", "0"))
+        meta = obj.get("Metadata", {})
+        n_labels = int(meta.get("n-labels", "0"))
+        registered = meta.get("model-version")
     else:
         model_file = Path(args.model) / "fit_model.joblib"
         n_labels = len(read_labels(args.labels))
+        registered = None
     pipe = joblib.load(model_file)
     if args.model == "s3" and holds_resume(pipe):
         sys.exit("refusing to score in the cloud with a model that contains resume text")
-    version = model_version(model_file, n_labels)
+    version = model_version(model_file, n_labels, registered)
     conn = _connect()
     try:
         cands = fetch_candidates(env="prod", connection=conn)
@@ -756,6 +814,7 @@ def main(argv: list[str] | None = None) -> int:
         help="skills: skill names only, safe to publish to the cloud (default); "
         "resume: resume similarity, laptop only",
     )
+    fit.add_argument("--no-track", action="store_true", help="don't log the run in MLflow")
     fq = sub.add_parser("fit-queue", help="pick the next postings to label")
     fq.add_argument("--labels", default="data/labels/daily_labels.csv")
     fq.add_argument("--model", default="data/model")
@@ -772,9 +831,11 @@ def main(argv: list[str] | None = None) -> int:
     xs.add_argument("--env", default="prod", choices=["prod", "dev"])
     xs.add_argument("--bucket", help="defaults to JOBRADAR_S3_BUCKET")
     fp = sub.add_parser("fit-publish", help="upload the trained model for the daily cloud job")
-    fp.add_argument("--model", default="data/model")
-    fp.add_argument("--labels", default="data/labels/daily_labels.csv")
+    fp.add_argument(
+        "--version", default="latest", help="a version number, latest, champion or previous"
+    )
     fp.add_argument("--bucket", help="default JOBRADAR_S3_BUCKET")
+    sub.add_parser("fit-models", help="list registered fit model versions and the champion")
     ri = sub.add_parser("rag-index", help="build the search index over job descriptions")
     ri.add_argument("--env", choices=["dev", "prod"], default="prod")
     ak = sub.add_parser("ask", help="ask the AI assistant a question")
@@ -856,6 +917,7 @@ def main(argv: list[str] | None = None) -> int:
         "fit-queue": cmd_fit_queue,
         "fit-score": cmd_fit_score,
         "fit-publish": cmd_fit_publish,
+        "fit-models": cmd_fit_models,
         "skills-index": cmd_skills_index,
         "export-serving": cmd_export_serving,
         "ask": cmd_ask,
