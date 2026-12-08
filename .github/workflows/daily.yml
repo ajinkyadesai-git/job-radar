@@ -7,7 +7,9 @@ name: daily
 # After dbt, the fit model (skill names only, published from the laptop) scores open jobs
 # and the postings tables are rebuilt with today's scores. Then the triage job (T35) judges
 # the newest jobs at my level and emails a digest.
-# A second schedule retries later in the day: the gate job skips it when a run already
+# AWS starts this workflow at 14:17 UTC (EventBridge -> watchdog Lambda -> workflow_dispatch,
+# ops/kick.py) because GitHub's cron below runs hours late or not at all; the cron stays
+# as a fallback. A second schedule retries later in the day: the gate job skips it when a run already
 # succeeded since midnight Pacific. It is there for Databricks Free Edition lockouts (daily
 # usage limit; Nov 22, Nov 27, Dec 6), which cost a day and a manual rerun before.
 on:

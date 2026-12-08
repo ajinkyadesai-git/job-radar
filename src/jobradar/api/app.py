@@ -36,7 +36,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from jobradar.agent.sql_guard import check
@@ -383,13 +383,25 @@ def match(body: MatchIn, svc: Svc, x_owner_key: Annotated[str | None, Header()] 
 if os.environ.get("JOBRADAR_WATCHDOG") == "1":
     # Only on the watchdog function, which has no public URL: the Lambda Web Adapter passes
     # the daily EventBridge event here as POST /events. The public API never has this route.
+    # Two schedules call it: the nightly check, and at 14:17 UTC {"action": "kick"}, which
+    # starts the daily GitHub workflow on time (GitHub's own cron runs hours late or not at all).
     @app.post("/events", include_in_schema=False)
-    def watchdog_event() -> dict:
+    async def watchdog_event(request: Request) -> dict:
         from dataclasses import asdict
 
+        try:
+            event = await request.json()
+        except Exception:
+            event = {}
+        from starlette.concurrency import run_in_threadpool
+
+        if isinstance(event, dict) and event.get("action") == "kick":
+            from jobradar.ops.kick import run_from_environment as kick
+
+            return asdict(await run_in_threadpool(kick))
         from jobradar.ops.watchdog import run_from_environment
 
-        return asdict(run_from_environment())
+        return asdict(await run_in_threadpool(run_from_environment))
 
 
 class AskIn(BaseModel):

@@ -121,6 +121,21 @@ Check each key's expiry date in the console; renew before it lapses.
   Known open item: the card on file expired, and the account is billed by AWS India
   (Indian payment methods only).
 
+## 8b. Who starts the daily run
+
+AWS, not GitHub: EventBridge `job-radar-daily-kick` invokes the watchdog Lambda at 14:17 UTC
+with `{"action": "kick"}`, and `ops/kick.py` starts `daily.yml` (skipped if a run already
+succeeded or is running today, Pacific). GitHub's own cron is only the fallback: it ran
+7-8 hours late most days and skipped Dec 7.
+
+- Token: fine-grained GitHub token, this repo only, Actions read and write, in SSM SecureString
+  `/job-radar/ops/github-dispatch-token` (only the watchdog role can read it). **It expires:**
+  renew it before the date set on GitHub, then `aws ssm put-parameter ... --overwrite`.
+- Test without starting a duplicate (it says "already succeeded" after a good day):
+  `aws lambda invoke --function-name job-radar-watchdog --cli-binary-format raw-in-base64-out --payload '{"action":"kick"}' /dev/stdout`
+- If the kick fails (expired token, GitHub down), the Lambda errors alarm emails you and
+  GitHub's cron still runs later.
+
 ## 9. Databricks refuses every run (Free Edition lockout)
 
 **Since Dec 7 the pipeline handles this by itself.** When Databricks refuses the run,
