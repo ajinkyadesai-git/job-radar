@@ -275,7 +275,7 @@ and fill it in, then `make ingest`, `jobradar ask "..."` or `make serve` (API do
 | 5 | FastAPI, Docker, Terraform, CD to Lambda, alerts | Done |
 | 6 | MCP server, daily triage, web app with resume match | Done; v1.0 demo next |
 | CR19 | Privacy-safe usage counts, feedback box, owner Usage page, readable link | Done |
-| Streaming | Kafka (Redpanda) events for new postings at tier A companies, alerts within ~15 minutes ([streaming/README.md](streaming/README.md)); Spark Structured Streaming from Kafka into Delta (`posting_events`, `live_postings`, exactly once) | Done |
+| Streaming | Kafka (Redpanda) events for new postings at tier A companies, alerts within ~15 minutes ([streaming/README.md](streaming/README.md)); the same check runs on AWS Lambda every 15 minutes and emails new jobs that fit, laptop off; Spark Structured Streaming from Kafka into Delta (`posting_events`, `live_postings`, exactly once) | Done |
 | MLOps | MLflow on the laptop: every `fit-train` is a tracked run (params, PR-AUC, P@10, report) and a registered version; `fit-publish` ships one cloud-safe version and sets the `champion` alias (the old one becomes `previous`); `fit-rollback` swaps them back; scores name their version; daily drift check (PSI vs the champion's first day) in the run log and triage email; models saved with skops, not pickle | Done |
 | Next | "Who sponsors my job?" lookup for all professions; pipeline metrics | Planned |
 

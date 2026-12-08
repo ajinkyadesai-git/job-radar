@@ -383,8 +383,9 @@ def match(body: MatchIn, svc: Svc, x_owner_key: Annotated[str | None, Header()] 
 if os.environ.get("JOBRADAR_WATCHDOG") == "1":
     # Only on the watchdog function, which has no public URL: the Lambda Web Adapter passes
     # the daily EventBridge event here as POST /events. The public API never has this route.
-    # Two schedules call it: the nightly check, and at 14:17 UTC {"action": "kick"}, which
-    # starts the daily GitHub workflow on time (GitHub's own cron runs hours late or not at all).
+    # Three schedules call it: the nightly check; at 14:17 UTC {"action": "kick"}, which
+    # starts the daily GitHub workflow on time (GitHub's own cron runs hours late or not at all);
+    # and every 15 minutes {"action": "poll"}, the "just posted" email (jobradar.stream.cloud).
     @app.post("/events", include_in_schema=False)
     async def watchdog_event(request: Request) -> dict:
         from dataclasses import asdict
@@ -405,6 +406,12 @@ if os.environ.get("JOBRADAR_WATCHDOG") == "1":
                 # One searchable line per decision (started or skipped, and why); no secrets.
                 print(f"kick: started={result.started} reason={result.reason}", flush=True)
                 return asdict(result)
+            if isinstance(event, dict) and event.get("action") == "poll":
+                from jobradar.stream.cloud import run_from_environment as poll
+
+                summary = await run_in_threadpool(poll)
+                print(f"poll: {summary}", flush=True)  # one line per round
+                return summary
             from jobradar.ops.watchdog import run_from_environment
 
             return asdict(await run_in_threadpool(run_from_environment))

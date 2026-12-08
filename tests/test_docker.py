@@ -12,7 +12,11 @@ def test_secrets_and_local_data_never_enter_the_build():
     for path in (".env", "data", ".git", "evals/results"):
         assert path in IGNORE, f"{path} must be in .dockerignore"
     copies = re.findall(r"^COPY (?!--from)(.+)$", DOCKERFILE, re.MULTILINE)
-    assert copies == ["pyproject.toml README.md ./", "src ./src"]  # never "COPY . ."
+    assert copies == [  # never "COPY . ."
+        "pyproject.toml README.md ./",
+        "src ./src",
+        "config/companies.yaml ./config/companies.yaml",  # public board list, no secrets
+    ]
 
 
 def test_no_secret_values_are_baked_into_the_image():

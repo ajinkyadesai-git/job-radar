@@ -68,6 +68,18 @@ resource "aws_iam_role_policy" "watchdog" {
         Resource = aws_sns_topic.alerts.arn
       },
       {
+        # "Just posted" (stream/cloud.py): remember the tier A boards between rounds.
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:PutObject"]
+        Resource = "${aws_s3_bucket.raw.arn}/prod/ops/stream/*"
+      },
+      {
+        # ...and email new jobs that fit to the same topic as the daily triage digest.
+        Effect   = "Allow"
+        Action   = "sns:Publish"
+        Resource = aws_sns_topic.digest.arn
+      },
+      {
         # The GitHub token that starts the daily workflow (kick.py). Its own path, outside
         # /job-radar/prod/, so the public API function can never read it.
         Effect   = "Allow"
@@ -98,15 +110,16 @@ resource "aws_lambda_function" "watchdog" {
 
   environment {
     variables = {
-      JOBRADAR_WATCHDOG         = "1"
-      AWS_LWA_PASS_THROUGH_PATH = "/events"
-      JOBRADAR_SSM_PREFIX       = local.ssm_prefix
-      JOBRADAR_API_ENV          = "prod"
-      JOBRADAR_S3_BUCKET        = aws_s3_bucket.raw.bucket
-      JOBRADAR_S3_PREFIX        = "prod"
-      JOBRADAR_ALERT_TOPIC_ARN  = aws_sns_topic.alerts.arn
-      JOBRADAR_KICK_TOKEN_PARAM = local.kick_token_param
-      JOBRADAR_GITHUB_REPO      = "ajinkyadesai-git/job-radar"
+      JOBRADAR_WATCHDOG              = "1"
+      AWS_LWA_PASS_THROUGH_PATH      = "/events"
+      JOBRADAR_SSM_PREFIX            = local.ssm_prefix
+      JOBRADAR_API_ENV               = "prod"
+      JOBRADAR_S3_BUCKET             = aws_s3_bucket.raw.bucket
+      JOBRADAR_S3_PREFIX             = "prod"
+      JOBRADAR_ALERT_TOPIC_ARN       = aws_sns_topic.alerts.arn
+      JOBRADAR_KICK_TOKEN_PARAM      = local.kick_token_param
+      JOBRADAR_GITHUB_REPO           = "ajinkyadesai-git/job-radar"
+      JOBRADAR_JUST_POSTED_TOPIC_ARN = aws_sns_topic.digest.arn
     }
   }
 
@@ -156,6 +169,28 @@ resource "aws_lambda_permission" "daily_kick" {
   function_name = aws_lambda_function.watchdog.function_name
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.daily_kick.arn
+}
+
+# Every 15 minutes: check the tier A boards and email jobs that fit as soon as they're posted
+# (stream/cloud.py). Turn it off with: terraform apply -var just_posted_enabled=false
+resource "aws_cloudwatch_event_rule" "just_posted" {
+  name                = "job-radar-just-posted"
+  schedule_expression = "rate(15 minutes)"
+  state               = var.just_posted_enabled ? "ENABLED" : "DISABLED"
+}
+
+resource "aws_cloudwatch_event_target" "just_posted" {
+  rule  = aws_cloudwatch_event_rule.just_posted.name
+  arn   = aws_lambda_function.watchdog.arn
+  input = jsonencode({ action = "poll" })
+}
+
+resource "aws_lambda_permission" "just_posted" {
+  statement_id  = "AllowJustPosted"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.watchdog.function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.just_posted.arn
 }
 
 # --- Alarms: email if a function errors (the watchdog failing silently would be worst) --

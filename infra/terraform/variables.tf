@@ -38,3 +38,9 @@ variable "alert_email" {
   type        = string
   sensitive   = true
 }
+
+variable "just_posted_enabled" {
+  description = "Run the 15-minute 'just posted' email check (stream/cloud.py)"
+  type        = bool
+  default     = true
+}

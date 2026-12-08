@@ -136,6 +136,27 @@ succeeded or is running today, Pacific). GitHub's own cron is only the fallback:
 - If the kick fails (expired token, GitHub down), the Lambda errors alarm emails you and
   GitHub's cron still runs later.
 
+## 8c. "Just posted" emails (every 15 minutes, no laptop needed)
+
+EventBridge `job-radar-just-posted` invokes the watchdog Lambda every 15 minutes with
+`{"action": "poll"}`. `stream/cloud.py` checks the tier A boards (`tier: A` in
+`config/companies.yaml`), compares them with the last state in S3
+(`prod/ops/stream/state.json`) and, when at least one new job fits, sends **one email** to the
+digest topic (the same address as the morning triage digest). Subject:
+`Job Radar: just posted at <companies> (<n>)`. Quiet rounds send nothing.
+
+- **Where to check:** your inbox (and phone). A Gmail filter on `subject:"just posted"` with
+  "Never send to Spam" and a star keeps them visible.
+- **Is it running?** `aws logs tail /aws/lambda/job-radar-watchdog --since 1h --filter-pattern poll --profile jobradar-admin --region us-west-2`
+  shows one `poll: {...}` line per round: companies checked, events, who was emailed,
+  boards that failed.
+- **First round after deploy** only records the boards (`first_check` lists them): no email.
+- **Pause / resume:** `terraform apply -var just_posted_enabled=false` (or `true`) in
+  infra/terraform. A board that fails is skipped that round; its memory is kept.
+- **Add or remove a company:** change `tier:` in `config/companies.yaml` and merge; the deploy
+  ships the list with the image. The first round for a new company only records it.
+- Cost: about 2,900 short runs a month, inside the Lambda, S3 and SNS free tiers.
+
 ## 9. Databricks refuses every run (Free Edition lockout)
 
 **Since Dec 7 the pipeline handles this by itself.** When Databricks refuses the run,
