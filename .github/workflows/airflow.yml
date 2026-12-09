@@ -28,6 +28,7 @@ jobs:
             apache/airflow:3.0.6 bash -c '
               set -e
               airflow db migrate > /dev/null
+              airflow dags reserialize  # Airflow 3 lists DAGs from the database, not the folder
               airflow dags list-import-errors
               airflow dags list | grep job_radar_daily
               airflow tasks list job_radar_daily
