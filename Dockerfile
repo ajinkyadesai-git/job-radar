@@ -18,6 +18,8 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 RUN pip install ".[api]"
+# The company list: the watchdog's "just posted" check reads the tier A boards from it.
+COPY config/companies.yaml ./config/companies.yaml
 
 # Run as a normal user, not root.
 RUN useradd --create-home --uid 1000 app

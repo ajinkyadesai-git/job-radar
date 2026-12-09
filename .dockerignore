@@ -1,4 +1,4 @@
-# Only pyproject.toml, README.md and src/ are copied into the image; this list keeps
+# Only pyproject.toml, README.md, src/ and config/companies.yaml are copied into the image; this list keeps
 # secrets and large local folders out of the build context entirely.
 .env
 .env.*
