@@ -1,0 +1,11 @@
+# Settings that aren't secret. Secrets (the API key) are a Secret created by command, never a
+# file in the repo: see README.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: job-radar-api
+  namespace: job-radar
+data:
+  JOBRADAR_API_ENV: "prod"
+  JOBRADAR_SERVING_FILE: "/snapshot/snapshot.json.gz" # the same file the Lambda reads from S3
+  PORT: "8080"

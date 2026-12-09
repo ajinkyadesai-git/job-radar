@@ -1,0 +1,69 @@
+# Deploys the API container to a throwaway Kubernetes cluster (kind) and checks it answers:
+# the same manifests as deploy/k8s, so they can't quietly break. Production stays on Lambda.
+name: k8s
+
+on:
+  pull_request:
+    paths:
+      - "deploy/k8s/**"
+      - "Dockerfile"
+      - "src/jobradar/api/**"
+      - "src/jobradar/serving.py"
+      - ".github/workflows/k8s.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: A small snapshot for the API to serve
+        run: |
+          mkdir -p /tmp/job-radar-k8s
+          python3 -c "import gzip, json; open('/tmp/job-radar-k8s/snapshot.json.gz', 'wb').write(gzip.compress(json.dumps({'as_of': '2026-12-09', 'built_at': '2026-12-09T15:00:00+00:00', 'employers': [{'company': 'example', 'company_name': 'Example'}], 'insights': {}, 'today': []}).encode()))"
+
+      - name: Create the cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: job-radar
+          config: deploy/k8s/kind-config.yaml
+
+      - name: Build the image and load it into the cluster
+        run: |
+          docker build -t job-radar-api:local .
+          kind load docker-image job-radar-api:local --name job-radar
+
+      - name: Deploy
+        run: |
+          kubectl apply -f deploy/k8s/namespace.yaml
+          kubectl -n job-radar create secret generic job-radar-api \
+            --from-literal=JOBRADAR_API_KEY="ci-$(openssl rand -hex 8)"
+          kubectl apply -k deploy/k8s
+          kubectl -n job-radar rollout status deployment/job-radar-api --timeout=180s
+
+      - name: The Service answers, and the key is enforced
+        run: |
+          curl -fsS --retry 10 --retry-delay 3 --retry-all-errors http://localhost:8080/health
+          key=$(kubectl -n job-radar get secret job-radar-api -o jsonpath='{.data.JOBRADAR_API_KEY}' | base64 -d)
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/employers)" = 401
+          curl -fsS -H "X-API-Key: $key" http://localhost:8080/employers | grep -q '"count":1'
+
+      - name: A rolling update keeps it up, and a rollback works
+        run: |
+          kubectl -n job-radar rollout restart deployment/job-radar-api
+          kubectl -n job-radar rollout status deployment/job-radar-api --timeout=180s
+          kubectl -n job-radar rollout undo deployment/job-radar-api
+          kubectl -n job-radar rollout status deployment/job-radar-api --timeout=180s
+          kubectl -n job-radar get pods -o wide
+
+      - name: What went wrong
+        if: failure()
+        run: |
+          kubectl -n job-radar get all
+          kubectl -n job-radar describe pods | tail -60
+          kubectl -n job-radar logs deployment/job-radar-api --tail=60 || true

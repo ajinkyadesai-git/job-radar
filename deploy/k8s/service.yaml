@@ -1,0 +1,15 @@
+# Spreads requests over the ready pods; nodePort 30080 is mapped to localhost:8080 by kind.
+apiVersion: v1
+kind: Service
+metadata:
+  name: job-radar-api
+  namespace: job-radar
+spec:
+  type: NodePort
+  selector:
+    app: job-radar-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30080
