@@ -44,6 +44,8 @@ def test_deployment_is_safe_to_update_and_to_run():
     assert c["livenessProbe"]["httpGet"]["path"] == "/health"
     assert c["resources"]["limits"]["memory"] and c["resources"]["requests"]["cpu"]
     assert pod["securityContext"]["runAsNonRoot"] is True
+    assert pod["securityContext"]["runAsUser"] == 1000  # numeric: kubelet can verify non-root
+    assert "--uid 1000" in (K8S.parents[1] / "Dockerfile").read_text()
     assert c["securityContext"]["allowPrivilegeEscalation"] is False
     assert {r.get("secretRef", {}).get("name") for r in c["envFrom"]} >= {"job-radar-api"}
 

@@ -23,7 +23,10 @@ spec:
         app: job-radar-api
     spec:
       securityContext:
-        runAsNonRoot: true # the image already runs as user "app"
+        runAsNonRoot: true
+        # The image's user "app" is uid 1000; Kubernetes can only verify non-root from a number.
+        runAsUser: 1000
+        runAsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
       containers:
