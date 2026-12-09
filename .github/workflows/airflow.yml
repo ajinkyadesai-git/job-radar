@@ -1,0 +1,37 @@
+# Loads the Airflow DAG in the real Airflow image and runs it end to end in plan mode, so the
+# DAG can't quietly break. Production stays on GitHub Actions (daily.yml).
+name: airflow
+
+on:
+  pull_request:
+    paths:
+      - "deploy/airflow/**"
+      - ".github/workflows/airflow.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Load the DAG and run every task (plan mode)
+        run: |
+          docker run --rm --user "$(id -u):0" \
+            -e AIRFLOW__CORE__LOAD_EXAMPLES=false \
+            -e AIRFLOW__CORE__DAGS_FOLDER=/opt/airflow/dags \
+            -v "$PWD/deploy/airflow/dags:/opt/airflow/dags:ro" \
+            -v "$PWD:/opt/job-radar:ro" \
+            apache/airflow:3.0.6 bash -c '
+              set -e
+              airflow db migrate > /dev/null
+              airflow dags list-import-errors
+              airflow dags list | grep job_radar_daily
+              airflow tasks list job_radar_daily
+              airflow dags test job_radar_daily 2026-12-09 2>&1 | tee /tmp/run.log
+              grep -q "plan: would run: jobradar ingest --load-date 2026-12-09" /tmp/run.log
+              grep -q "plan: would run: jobradar triage" /tmp/run.log
+            '

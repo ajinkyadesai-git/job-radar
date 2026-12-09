@@ -1,0 +1,26 @@
+# Airflow on the laptop, one container: `airflow standalone` runs the scheduler, the API
+# server (the UI), the DAG processor and the triggerer, with a local database.
+#   docker compose -f deploy/airflow/docker-compose.yml up -d     then http://localhost:8081
+# Plan mode needs nothing else. Dev mode also needs the repo's .env (Databricks, Anthropic) and
+# ~/.aws for S3: both are mounted read-only and never copied into an image.
+services:
+  airflow:
+    image: apache/airflow:3.0.6
+    command: standalone
+    ports:
+      - "8081:8080" # 8080 is the Kubernetes demo's port
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true" # local only: no login screen
+      AWS_PROFILE: jobradar-admin
+      AWS_DEFAULT_REGION: us-west-2
+      # For dev mode: install Job Radar (and dbt) into the container on start.
+      _PIP_ADDITIONAL_REQUIREMENTS: ${JOBRADAR_AIRFLOW_PIP:-}
+    env_file:
+      - path: ../../.env
+        required: false
+    volumes:
+      - ./dags:/opt/airflow/dags:ro
+      - ../..:/opt/job-radar
+      - ${HOME}/.aws:/home/airflow/.aws:ro
