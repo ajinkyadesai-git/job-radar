@@ -1,0 +1,75 @@
+# The same container image that runs on AWS Lambda, as 2 replicas behind a Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: job-radar-api
+  namespace: job-radar
+  labels:
+    app: job-radar-api
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3 # what `kubectl rollout undo` can go back to
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0 # never fewer ready pods than asked for during an update
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: job-radar-api
+  template:
+    metadata:
+      labels:
+        app: job-radar-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        # The image's user "app" is uid 1000; Kubernetes can only verify non-root from a number.
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          image: job-radar-api:local # built and loaded with `kind load docker-image`
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: job-radar-api
+            - secretRef:
+                name: job-radar-api
+          readinessProbe: # gets traffic only once /health answers
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe: # restarted if /health stops answering
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi # the same memory as the Lambda
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: snapshot
+              mountPath: /snapshot
+              readOnly: true
+      volumes:
+        - name: snapshot
+          hostPath:
+            path: /jobradar-data # mounted from the Mac by kind-config.yaml
+            type: DirectoryOrCreate

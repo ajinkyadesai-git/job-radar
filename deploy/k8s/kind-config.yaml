@@ -1,0 +1,16 @@
+# A local Kubernetes cluster (kind = Kubernetes in Docker) for the Job Radar API.
+#   kind create cluster --config deploy/k8s/kind-config.yaml
+# The API's daily snapshot is read from /tmp/job-radar-k8s on the Mac, mounted into the node.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: job-radar
+nodes:
+  - role: control-plane
+    extraMounts:
+      - hostPath: /tmp/job-radar-k8s
+        containerPath: /jobradar-data
+        readOnly: true
+    extraPortMappings:
+      - containerPort: 30080 # the Service's nodePort
+        hostPort: 8080 # http://localhost:8080 on the Mac
+        protocol: TCP

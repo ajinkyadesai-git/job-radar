@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import os
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
@@ -144,10 +145,32 @@ class SnapshotStore:
         return self._snap
 
 
-def store_from_environment() -> SnapshotStore | None:
-    """None when no bucket is set (local runs and tests use the live warehouse)."""
-    import os
+@dataclass
+class FileSnapshotStore:
+    """The same snapshot from a mounted file (the Kubernetes demo in deploy/k8s), re-read
+    only when the file changes."""
 
+    path: str
+    _snap: dict | None = None
+    _mtime: float | None = None
+
+    def get(self) -> dict | None:
+        try:
+            mtime = os.path.getmtime(self.path)
+            if self._snap is None or mtime != self._mtime:
+                with open(self.path, "rb") as f:
+                    self._snap = json.loads(gzip.decompress(f.read()))
+                self._mtime = mtime
+        except (OSError, ValueError):
+            pass  # keep the copy in memory, or None before the first good read
+        return self._snap
+
+
+def store_from_environment() -> SnapshotStore | FileSnapshotStore | None:
+    """A mounted file (JOBRADAR_SERVING_FILE), else S3 when a bucket is set, else None (local
+    runs and tests use the live warehouse)."""
+    if os.environ.get("JOBRADAR_SERVING_FILE"):
+        return FileSnapshotStore(os.environ["JOBRADAR_SERVING_FILE"])
     bucket = os.environ.get("JOBRADAR_S3_BUCKET")
     if not bucket or os.environ.get("JOBRADAR_SERVING", "on") == "off":
         return None
