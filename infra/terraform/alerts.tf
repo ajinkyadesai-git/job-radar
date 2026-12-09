@@ -154,7 +154,9 @@ resource "aws_lambda_permission" "watchdog_schedule" {
 # stays as a fallback, and both sides skip if a run already succeeded today.
 resource "aws_cloudwatch_event_rule" "daily_kick" {
   name                = "job-radar-daily-kick"
-  schedule_expression = "cron(17 14 * * ? *)"
+  # 14:17 UTC (6:17 am PST), then retries at 15:17 and 16:17: each does nothing once a run
+  # has done the work today (kick.py), so a missed or blocked start fixes itself.
+  schedule_expression = "cron(17 14-16 * * ? *)"
 }
 
 resource "aws_cloudwatch_event_target" "daily_kick" {

@@ -2,9 +2,14 @@
 
 GitHub's own cron is best effort: our 14:17 UTC run started 7-8 hours late most days and
 not at all on Dec 7. An EventBridge schedule (exact to the minute) now invokes the watchdog
-Lambda with {"action": "kick"} at 14:17 UTC, and this asks GitHub to start daily.yml, the
-same call as `gh workflow run daily`. GitHub's cron stays as the fallback; its gate job skips
-it once a run has succeeded since midnight Pacific.
+Lambda with {"action": "kick"} at 14:17, 15:17 and 16:17 UTC, and this asks GitHub to start
+daily.yml, the same call as `gh workflow run daily`. The later two are retries: each one
+does nothing once a run has done the work today. GitHub's cron stays as the fallback.
+
+Decisions read the runs themselves, never GitHub's total_count (Dec 9: total_count said a
+run was in progress when none was, and the day's run never started), and a run counts as
+"done today" only if it actually did the work: a gated run that skipped finishes in seconds
+and must not count (a late GitHub cron from the day before can finish after midnight).
 
 The GitHub token is a fine-grained token limited to this repo with Actions read and write,
 kept as a SecureString in SSM at JOBRADAR_KICK_TOKEN_PARAM (only the watchdog role may read
@@ -17,10 +22,13 @@ import json
 import os
 import urllib.request
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 API = "https://api.github.com"
+ACTIVE = ("queued", "in_progress", "waiting", "requested", "pending")
+REAL_RUN_SECONDS = 120  # a run that did the work takes minutes; a gated skip takes seconds
+BUSY_WINDOW_HOURS = 6  # an "active" run older than this is stuck, not running
 PACIFIC = ZoneInfo("America/Los_Angeles")
 
 
@@ -48,23 +56,38 @@ def pacific_midnight_utc(now: datetime) -> str:
     return local.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _seconds(run: dict) -> float:
+    def ts(v):
+        return datetime.fromisoformat(v.replace("Z", "+00:00"))
+
+    try:
+        started = ts(run.get("run_started_at") or run["created_at"])
+        return (ts(run["updated_at"]) - started).total_seconds()
+    except (KeyError, TypeError, ValueError):
+        return 0.0
+
+
 def kick(token: str, repo: str, workflow: str = "daily.yml", ref: str = "main",
          now: datetime | None = None, opener=None) -> Kick:  # fmt: skip
-    """Start the workflow unless a run already succeeded, or is running, today (Pacific)."""
+    """Start the workflow unless a run already did the work, or is running, today (Pacific)."""
     now = now or datetime.now(UTC)
     since = pacific_midnight_utc(now)
+    window = (now - timedelta(hours=BUSY_WINDOW_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     base = f"{API}/repos/{repo}/actions/workflows/{workflow}"
     out = Kick(checks={"since": since})
-    _, done = _call("GET", f"{base}/runs?status=success&created=%3E%3D{since}", token,
+    oldest = min(since, window)
+    _, page = _call("GET", f"{base}/runs?created=%3E%3D{oldest}&per_page=50", token,
                     opener=opener)  # fmt: skip
-    out.checks["succeeded_today"] = done["total_count"]
-    if done["total_count"]:
+    runs = page.get("workflow_runs") or []
+    done = [r for r in runs if r.get("conclusion") == "success" and r.get("created_at", "") >= since
+            and _seconds(r) >= REAL_RUN_SECONDS]  # fmt: skip
+    busy = [r for r in runs if r.get("status") in ACTIVE and r.get("created_at", "") >= window]
+    out.checks.update(succeeded_today=len(done), in_progress=len(busy))
+    if done:
         out.reason = "a run already succeeded today"
         return out
-    _, busy = _call("GET", f"{base}/runs?status=in_progress", token, opener=opener)
-    out.checks["in_progress"] = busy["total_count"]
-    if busy["total_count"]:
-        out.reason = "a run is already in progress"
+    if busy:
+        out.reason = f"a run is already in progress (run {busy[0].get('id')})"
         return out
     status, _ = _call("POST", f"{base}/dispatches", token, {"ref": ref}, opener=opener)
     out.started, out.reason = status == 204, f"dispatch answered HTTP {status}"

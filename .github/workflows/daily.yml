@@ -49,7 +49,9 @@ jobs:
           if [ "$EVENT" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           day=$(TZ=America/Los_Angeles date +%Y-%m-%d)
           since=$(date -u -d "$day 00:00 $(TZ=America/Los_Angeles date +%z)" +%Y-%m-%dT%H:%M:%SZ)
-          ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?status=success&created=%3E%3D$since" --jq '.total_count')
+          # Only runs that did the work count: a gated skip finishes in seconds (kick.py).
+          ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs?status=success&created=%3E%3D$since&per_page=50" \
+            --jq '[.workflow_runs[] | select(((.updated_at | fromdate) - (.run_started_at | fromdate)) >= 120)] | length')
           if [ "${ok:-0}" -gt 0 ]; then
             echo "run=false" >> "$GITHUB_OUTPUT"
             echo "A daily run already succeeded today ($day, Pacific): nothing to do." >> "$GITHUB_STEP_SUMMARY"

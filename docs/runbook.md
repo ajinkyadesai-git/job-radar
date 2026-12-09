@@ -124,9 +124,16 @@ Check each key's expiry date in the console; renew before it lapses.
 ## 8b. Who starts the daily run
 
 AWS, not GitHub: EventBridge `job-radar-daily-kick` invokes the watchdog Lambda at 14:17 UTC
-with `{"action": "kick"}`, and `ops/kick.py` starts `daily.yml` (skipped if a run already
-succeeded or is running today, Pacific). GitHub's own cron is only the fallback: it ran
-7-8 hours late most days and skipped Dec 7.
+with `{"action": "kick"}`, and `ops/kick.py` starts `daily.yml` (skipped if a run already did
+the work or is running today, Pacific). It retries at 15:17 and 16:17 UTC; each retry does
+nothing after a good start. GitHub's own cron is only the fallback: it ran 7-8 hours late
+most days and skipped Dec 7.
+
+Each decision is one log line: `kick: started=... reason=...`. Dec 9 lesson: GitHub's
+`total_count` reported a run in progress when there was none, so no run started that day.
+The kick now reads the runs themselves, ignores "active" runs older than 6 hours, and counts
+a success only if it took 2 minutes or more (a gated skip takes seconds); the workflow's gate
+uses the same 2-minute rule.
 
 - Token: fine-grained GitHub token, this repo only, Actions read and write, in SSM SecureString
   `/job-radar/ops/github-dispatch-token` (only the watchdog role can read it). **It expires:**
