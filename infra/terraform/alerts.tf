@@ -68,7 +68,13 @@ resource "aws_iam_role_policy" "watchdog" {
         Resource = aws_sns_topic.alerts.arn
       },
       {
-        # "Just posted" (stream/cloud.py): remember the tier A boards between rounds.
+        # "Just posted" (stream/cloud.py): remember the tier A boards between rounds, one
+        # DynamoDB item per company (the S3 file is the fallback without a table).
+        Effect   = "Allow"
+        Action   = ["dynamodb:GetItem", "dynamodb:PutItem"]
+        Resource = aws_dynamodb_table.stream_state.arn
+      },
+      {
         Effect   = "Allow"
         Action   = ["s3:GetObject", "s3:PutObject"]
         Resource = "${aws_s3_bucket.raw.arn}/prod/ops/stream/*"
@@ -120,6 +126,7 @@ resource "aws_lambda_function" "watchdog" {
       JOBRADAR_KICK_TOKEN_PARAM      = local.kick_token_param
       JOBRADAR_GITHUB_REPO           = "ajinkyadesai-git/job-radar"
       JOBRADAR_JUST_POSTED_TOPIC_ARN = aws_sns_topic.digest.arn
+      JOBRADAR_STREAM_TABLE          = aws_dynamodb_table.stream_state.name
     }
   }
 

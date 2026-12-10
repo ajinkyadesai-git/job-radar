@@ -106,3 +106,80 @@ def test_the_lambda_routes_poll_to_the_check(monkeypatch):
     monkeypatch.setattr(cloud, "run_from_environment", lambda: {"events": 0, "emailed": []})
     res = TestClient(app_module.app).post("/events", json={"action": "poll"})
     assert res.status_code == 200 and res.json() == {"events": 0, "emailed": []}
+
+
+# --- DynamoDB state (one item per company, optimistic locking) ------------------------------
+
+
+@pytest.fixture
+def table(monkeypatch):
+    import boto3
+    from moto import mock_aws
+
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-west-2")
+    with mock_aws():
+        ddb = boto3.client("dynamodb", region_name="us-west-2")
+        ddb.create_table(
+            TableName="state",
+            KeySchema=[{"AttributeName": "company", "KeyType": "HASH"}],
+            AttributeDefinitions=[{"AttributeName": "company", "AttributeType": "S"}],
+            BillingMode="PAY_PER_REQUEST",
+        )
+        yield ddb
+
+
+def test_dynamo_state_round_trips_and_only_writes_what_changed(table):
+    s = cloud.DynamoState("state", table)
+    assert s.get("openai") is None
+    s.put("openai", {"ashby:1": {"title": "Data Engineer"}})
+    s.save()
+    item = table.get_item(TableName="state", Key={"company": {"S": "openai"}})["Item"]
+    assert item["version"]["N"] == "1" and "postings_gz" in item
+
+    again = cloud.DynamoState("state", table)
+    assert again.get("openai") == {"ashby:1": {"title": "Data Engineer"}}
+    again.get("ramp")
+    again.save()  # nothing changed: no writes
+    assert "Item" not in table.get_item(TableName="state", Key={"company": {"S": "ramp"}})
+
+
+def test_dynamo_state_refuses_to_overwrite_a_newer_write(table):
+    from botocore.exceptions import ClientError
+
+    first, second = cloud.DynamoState("state", table), cloud.DynamoState("state", table)
+    first.get("openai"), second.get("openai")  # both read "no item yet"
+    first.put("openai", {"a": {}})
+    first.save()
+    second.put("openai", {"b": {}})
+    with pytest.raises(ClientError, match="ConditionalCheckFailed"):
+        second.save()  # an overlapping round can't silently clobber the first
+    assert cloud.DynamoState("state", table).get("openai") == {"a": {}}
+
+
+def test_a_large_board_stays_small_in_dynamodb(table):
+    big = {
+        f"greenhouse:{i}": {"title": f"Senior Data Engineer {i}", "location": "San Francisco, CA",
+                            "url": f"https://boards.greenhouse.io/x/jobs/{i}"}
+        for i in range(1500)
+    }  # fmt: skip
+    s = cloud.DynamoState("state", table)
+    s.get("big")
+    s.put("big", big)
+    s.save()
+    item = table.get_item(TableName="state", Key={"company": {"S": "big"}})["Item"]
+    assert len(item["postings_gz"]["B"]) < 100_000  # DynamoDB's item limit is 400 KB
+
+
+def test_the_lambda_uses_the_table_when_one_is_set(table, monkeypatch):
+    import jobradar.stream.cloud as c
+
+    monkeypatch.setenv("JOBRADAR_STREAM_TABLE", "state")
+    real = c.DynamoState
+    monkeypatch.setattr(c, "DynamoState", lambda name: real(name, table))
+    sns = FakeSNS()
+    boards = {"openai": board(("1", "Data Engineer", "SF, CA")), "ramp": board()}
+    r = c.run_from_environment(None, sns, lambda co: boards[co.slug], [OPENAI, RAMP])
+    assert r["first_check"] == ["openai", "ramp"]
+    boards["openai"] = board(("1", "Data Engineer", "SF, CA"), ("2", "AI Engineer", "Seattle, WA"))
+    r = c.run_from_environment(None, sns, lambda co: boards[co.slug], [OPENAI, RAMP])
+    assert r["emailed"] == ["OpenAI: AI Engineer"] and len(sns.sent) == 1

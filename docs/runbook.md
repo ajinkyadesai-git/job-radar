@@ -147,8 +147,9 @@ uses the same 2-minute rule.
 
 EventBridge `job-radar-just-posted` invokes the watchdog Lambda every 15 minutes with
 `{"action": "poll"}`. `stream/cloud.py` checks the tier A boards (`tier: A` in
-`config/companies.yaml`), compares them with the last state in S3
-(`prod/ops/stream/state.json`) and, when at least one new job fits, sends **one email** to the
+`config/companies.yaml`), compares them with the last state in DynamoDB (table
+`job-radar-stream-state`, one item per company; without a table it falls back to the S3 file
+`prod/ops/stream/state.json`) and, when at least one new job fits, sends **one email** to the
 digest topic (the same address as the morning triage digest). Subject:
 `Job Radar: just posted at <companies> (<n>)`. Quiet rounds send nothing.
 
@@ -162,7 +163,12 @@ digest topic (the same address as the morning triage digest). Subject:
   infra/terraform. A board that fails is skipped that round; its memory is kept.
 - **Add or remove a company:** change `tier:` in `config/companies.yaml` and merge; the deploy
   ships the list with the image. The first round for a new company only records it.
-- Cost: about 2,900 short runs a month, inside the Lambda, S3 and SNS free tiers.
+- **The state table:** DynamoDB console → Tables → `job-radar-stream-state` → Explore items:
+  one item per company with its version and `updated_at`. Each write is conditional on the
+  version it read (optimistic locking), so two overlapping rounds can't overwrite each other.
+  Deleting an item (or the table) is safe: that company's next round only re-records it.
+- Cost: about 2,900 short runs a month, inside the Lambda, DynamoDB (5/5 provisioned units)
+  and SNS free tiers.
 
 ## 9. Databricks refuses every run (Free Edition lockout)
 
