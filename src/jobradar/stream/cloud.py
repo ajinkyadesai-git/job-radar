@@ -123,8 +123,8 @@ def email(fits: list[PostingEvent]) -> tuple[str, str]:
     if len(fits) > MAX_IN_EMAIL:
         lines.append(f"...and {len(fits) - MAX_IN_EMAIL} more.")
     lines.append(
-        "Filter: data, analytics, ML/AI, solutions and integration roles in the US, not Staff+, "
-        "managers or interns. The full rules run in tomorrow's daily list."
+        "Filter: data, analytics, ML/AI, solutions and integration roles in the US, not Senior "
+        "or Staff+, sales, managers or interns. The full rules run in tomorrow's daily list."
     )
     return subject[:100], "\n".join(lines)
 

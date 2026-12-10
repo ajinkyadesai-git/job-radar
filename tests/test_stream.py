@@ -100,6 +100,13 @@ def test_the_alert_filter():
     assert worth_alerting(event("Forward Deployed Engineer", "Remote - US"))
     assert not worth_alerting(event("Staff Data Engineer"))  # not my level
     assert not worth_alerting(event("Account Executive"))  # not my role
+    # Dec 9 alerts that were noise, and the one that wasn't:
+    assert not worth_alerting(event("Strategic Account Executive, AI Startups - Grower"))
+    assert not worth_alerting(event("Sr. Solutions Engineer"))
+    assert not worth_alerting(event("Senior Security Data Engineer", "Remote - US"))
+    assert not worth_alerting(event("Sr Solutions Architect", "New York, NY"))
+    assert not worth_alerting(event("ML Engineer III, Search Relevance"))
+    assert worth_alerting(event("Integrations Engineer, GTM Systems", "Seattle, WA"))
     assert not worth_alerting(event("Data Engineer", "London, UK"))  # not US
     assert not worth_alerting(event("Data Engineer", kind=CLOSED))  # only new jobs
 
