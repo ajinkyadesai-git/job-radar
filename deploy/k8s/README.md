@@ -17,7 +17,9 @@ Mac (localhost:8080) -> kind node port 30080 -> Service job-radar-api -> 2 pods 
 
 ## Run it
 
-Needs Docker Desktop running, plus `brew install kind kubectl`.
+Needs Docker Desktop running, plus `brew install kind kubectl`. If port 8080 is busy on your
+Mac (`ports are not available ... 8080`), change `hostPort` in `kind-config.yaml` to 8090 and
+use that port below.
 
 ```bash
 cd ~/Projects/job-radar
@@ -44,6 +46,20 @@ curl -s -H "X-API-Key: $KEY" http://localhost:8080/employers | head -c 300
 
 The snapshot endpoints (Employers, Insights, resume match) answer from the file; Ask and the
 owner's list need the warehouse and its secrets, which this local cluster doesn't have.
+
+What a good run looks like (Dec 9, on the Mac): the rollout waits for each pod's readiness
+probe (0 of 2, then 1 of 2), both pods run with 0 restarts, and `/health` answers through the
+Service.
+
+![Deploy, rollout and /health through the Service](../../docs/images/k8s-pods.png)
+
+To watch it live, `brew install k9s` then `k9s -n job-radar` (`:q` to quit). After deleting the
+pods, both came back with new names (self-healing), and the container view shows the probes
+(liveness and readiness on) and the requests and limits from `deployment.yaml`.
+
+![k9s: two replacement pods running](../../docs/images/k8s-k9s-pods.png)
+
+![k9s: probes on, CPU 100m of 500m, memory 256 of 512 MiB](../../docs/images/k8s-k9s-container.png)
 
 ## Things worth showing
 

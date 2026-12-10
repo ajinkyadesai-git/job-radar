@@ -197,6 +197,16 @@ that day stated no years. The fix reads the level from the opening lines, makes 
 `reach_reason`, enforces stretch-means-maybe in code, and adds a dbt test that fails if the Today
 list ever breaks these rules again.
 
+### Same code, other runtimes (tested in CI)
+
+Production runs the pipeline on GitHub Actions and the API on Lambda. The same code also runs
+as an **Airflow** DAG ([deploy/airflow](deploy/airflow/README.md)) and on **Kubernetes**
+([deploy/k8s](deploy/k8s/README.md)), and CI runs both on every change.
+
+![The daily pipeline as an Airflow DAG](docs/images/airflow-graph.png)
+
+![The API on Kubernetes: two pods behind a Service](docs/images/k8s-pods.png)
+
 ### Serving and operations
 
 - **Serving snapshot** ([`src/jobradar/serving.py`](src/jobradar/serving.py)): after dbt, the

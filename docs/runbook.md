@@ -167,6 +167,8 @@ digest topic (the same address as the morning triage digest). Subject:
   one item per company with its version and `updated_at`. Each write is conditional on the
   version it read (optimistic locking), so two overlapping rounds can't overwrite each other.
   Deleting an item (or the table) is safe: that company's next round only re-records it.
+
+  ![job-radar-stream-state: one item per company, gzipped postings, version](images/dynamodb-items.png)
 - Cost: about 2,900 short runs a month, inside the Lambda, DynamoDB (5/5 provisioned units)
   and SNS free tiers.
 

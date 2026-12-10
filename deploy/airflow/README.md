@@ -52,3 +52,17 @@ Wait about a minute, then open http://localhost:8081 → **Dags** → **job_rada
   One run per date, each with its own `{{ ds }}`, e.g. `jobradar ingest --load-date 2026-12-02`.
 
 Stop with `docker compose -f deploy/airflow/docker-compose.yml down`.
+
+## What a run looks like
+
+The Graph view: dbt_build fans out to fit_score and skills_index, which run in parallel and
+join at rebuild_postings (trigger rule all_done).
+
+![The job_radar_daily DAG](../../docs/images/airflow-graph.png)
+
+A run in plan mode (Dec 9): all nine tasks green in 12 seconds. Mid-run, the grid shows the
+order: the first three done, scoring running, the rest waiting.
+
+![A finished run: graph, run details and task instances](../../docs/images/airflow-run.png)
+
+![Mid-run: upstream tasks done, scoring running, downstream waiting](../../docs/images/airflow-run-in-progress.png)
