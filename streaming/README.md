@@ -52,7 +52,8 @@ Stop with `docker compose -f streaming/docker-compose.yml down` (the data volume
 
 The Kafka path only runs while the Mac is on. The same change detection also runs on AWS:
 the watchdog Lambda checks the tier A boards every 15 minutes and emails new jobs that fit,
-with its own state in S3 (independent of the laptop's). Setup and checks: runbook 8c.
+with its own state in DynamoDB, one item per company (independent of the laptop's). Setup and
+checks: runbook 8c.
 
 ## Design decisions
 

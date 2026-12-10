@@ -6,18 +6,21 @@ watchdog Lambda on an EventBridge schedule instead of on the Mac:
     EventBridge rate(15 minutes) -> watchdog Lambda {"action": "poll"} -> tier A boards
       -> diff against the last state in S3 -> new jobs that fit -> one email (SNS digest topic)
 
-What it remembers is one JSON file in S3 (ops/stream/state.json, posting ids, titles and
-links only), written only when something changed and only after the email is sent, so a
+What it remembers is one DynamoDB item per company (table job-radar-stream-state, posting
+ids, titles and links only; JOBRADAR_STREAM_TABLE), or without a table one JSON file in S3
+(ops/stream/state.json). Written only when something changed and only after the email is sent, so a
 failed send is retried on the next round instead of being lost. The first round after
 deploy only records what is there: no flood of 'new' jobs. A board that fails is skipped and
 its memory kept. One email per round, only when at least one new job fits; quiet otherwise.
 
 Independent of the Kafka stream on the Mac (its own state file), so both can run.
-Cost: about 2,900 short runs a month, inside the Lambda, S3 and SNS free tiers.
+Cost: about 2,900 short runs a month, inside the Lambda, DynamoDB (5 read and 5 write units,
+provisioned) and SNS free tiers.
 """
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 from collections.abc import Callable, Iterable
@@ -46,6 +49,66 @@ class S3State:
     def save(self) -> None:
         body = json.dumps(self.data, sort_keys=True).encode()
         self.storage.put_bytes(self.key, body, "application/json")
+
+
+class DynamoState:
+    """Same interface as S3State, one DynamoDB item per company instead of one shared file.
+
+    Item: company (partition key), postings_gz (the company's postings as gzipped JSON, so a
+    board with hundreds of jobs stays far under DynamoDB's 400 KB item limit), version and
+    updated_at. Writes are conditional on the version read (optimistic locking): if two rounds
+    ever overlap, the second write fails instead of silently overwriting the first, and the
+    round is retried 15 minutes later. Only companies that changed are written.
+    """
+
+    def __init__(self, table: str, client=None):
+        if client is None:
+            import boto3
+
+            client = boto3.client("dynamodb")
+        self.table, self.client = table, client
+        self.data: dict[str, dict | None] = {}
+        self.versions: dict[str, int] = {}
+        self.dirty: set[str] = set()
+
+    def get(self, company: str) -> dict | None:
+        if company not in self.data:
+            item = self.client.get_item(
+                TableName=self.table, Key={"company": {"S": company}}, ConsistentRead=True
+            ).get("Item")
+            if item:
+                self.data[company] = json.loads(gzip.decompress(item["postings_gz"]["B"]))
+                self.versions[company] = int(item["version"]["N"])
+            else:
+                self.data[company] = None
+                self.versions[company] = 0
+        return self.data[company]
+
+    def put(self, company: str, postings: dict) -> None:
+        self.data[company] = postings
+        self.dirty.add(company)
+
+    def save(self) -> None:
+        from datetime import UTC, datetime
+
+        now = datetime.now(UTC).isoformat(timespec="seconds")
+        for company in sorted(self.dirty):
+            seen = self.versions.get(company, 0)
+            body = gzip.compress(json.dumps(self.data[company], sort_keys=True).encode())
+            self.client.put_item(
+                TableName=self.table,
+                Item={
+                    "company": {"S": company},
+                    "postings_gz": {"B": body},
+                    "version": {"N": str(seen + 1)},
+                    "updated_at": {"S": now},
+                },
+                # Only if nobody wrote since we read (or the item still doesn't exist).
+                ConditionExpression="attribute_not_exists(company) OR version = :seen",
+                ExpressionAttributeValues={":seen": {"N": str(seen)}},
+            )
+            self.versions[company] = seen + 1
+        self.dirty.clear()
 
 
 def email(fits: list[PostingEvent]) -> tuple[str, str]:
@@ -103,7 +166,7 @@ def run_from_environment(
 
         client = PoliteClient(requests_per_second=2.0, timeout_s=20, user_agent="job-radar")
         fetch = lambda c: fetch_board(client, c)  # noqa: E731
-    if storage is None:
+    if storage is None and not os.environ.get("JOBRADAR_STREAM_TABLE"):
         from jobradar.ingest.storage import S3Storage
 
         storage = S3Storage(
@@ -114,7 +177,9 @@ def run_from_environment(
 
         sns = boto3.client("sns")
     sink = EmailSink(sns, os.environ.get("JOBRADAR_JUST_POSTED_TOPIC_ARN", ""))
-    r = poll_once(companies, S3State(storage), sink, fetch)
+    table = os.environ.get("JOBRADAR_STREAM_TABLE")
+    state = DynamoState(table) if table else S3State(storage)
+    r = poll_once(companies, state, sink, fetch)
     return {
         "companies": len(companies),
         "events": len(r.events),
