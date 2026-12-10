@@ -10,8 +10,8 @@ is read again (at-least-once). Event ids already alerted are remembered in a sma
 re-read never alerts twice: each alert is sent exactly once.
 
 The filter is a quick first pass on the title and location (the full rules run in the daily
-batch): data, analytics, ML/AI, solutions and integration roles in the US, not Staff+,
-managers or interns.
+batch): data, analytics, ML/AI, solutions and integration roles in the US, not Senior or
+Staff+, sales, managers or interns.
 """
 
 from __future__ import annotations
@@ -32,6 +32,11 @@ ROLE = re.compile(
 )
 NOT_MY_LEVEL = re.compile(
     r"(?i)\bstaff\b|principal|director|\bhead\b|\bvp\b|manager|\bintern|internship|\blead\b"
+    r"|\bsenior\b|\bsr\b|\biii\b|\biv\b"  # Dec 9: senior roles were most of the alert noise
+)
+# Sales titles that mention AI or data ("Account Executive, AI Startups") are still sales.
+NOT_MY_ROLE = re.compile(
+    r"(?i)account (executive|manager)|\bsales\b|business development|\b[sb]dr\b|partner manager"
 )
 US = re.compile(
     r"(?i)united states|\busa?\b|remote.*\bus\b|, (AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN"
@@ -43,6 +48,7 @@ US = re.compile(
 def worth_alerting(e: PostingEvent) -> bool:
     title, where = e.title or "", e.location or ""
     return (e.event == POSTED and bool(ROLE.search(title)) and not NOT_MY_LEVEL.search(title)
+            and not NOT_MY_ROLE.search(title)
             and (not where or bool(US.search(where))))  # fmt: skip
 
 
