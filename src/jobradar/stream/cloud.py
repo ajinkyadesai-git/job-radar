@@ -25,7 +25,7 @@ import json
 import os
 from collections.abc import Callable, Iterable
 
-from jobradar.stream.alerts import _day, worth_alerting
+from jobradar.stream.alerts import _day, in_target_city, worth_alerting
 from jobradar.stream.events import PostingEvent
 
 STATE_KEY = "ops/stream/state.json"
@@ -115,16 +115,19 @@ def email(fits: list[PostingEvent]) -> tuple[str, str]:
     """(subject, body) for one round's new jobs that fit."""
     companies = sorted({e.company_name for e in fits})
     subject = f"Job Radar: just posted at {', '.join(companies)} ({len(fits)})"
-    lines = ["New jobs that fit, seen in the last 15 minutes:", ""]
+    lines = ["New jobs that fit, seen in the last 15 minutes (* = target city or remote):", ""]
+    fits = sorted(fits, key=lambda e: not in_target_city(e.location or ""))  # target cities first
     for e in fits[:MAX_IN_EMAIL]:
         label = f"Re-listed (first posted {_day(e.first_published)})" if e.relisted else "New"
+        label = ("* " if in_target_city(e.location or "") else "") + label
         lines += [f"{label}: {e.title} at {e.company_name} ({e.location or 'location not given'})",
                   f"  {e.url}", ""]  # fmt: skip
     if len(fits) > MAX_IN_EMAIL:
         lines.append(f"...and {len(fits) - MAX_IN_EMAIL} more.")
     lines.append(
-        "Filter: data, analytics, ML/AI, solutions and integration roles in the US, not Senior "
-        "or Staff+, sales, managers or interns. The full rules run in tomorrow's daily list."
+        "Filter: data engineering, analytics/BI, data analyst/scientist, integration, FDE and AI "
+        "engineer roles in the US, plus software engineer roles in the target cities. Not Senior "
+        "or Staff+, presales, sales, hardware or research. Check E-Verify before applying."
     )
     return subject[:100], "\n".join(lines)
 

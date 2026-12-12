@@ -56,7 +56,8 @@ def test_first_round_remembers_then_one_email_for_the_jobs_that_fit(tmp_path):
                         ("2", "Analytics Engineer", "New York, NY"),
                         ("3", "Account Executive", "New York, NY"),  # not a fit
                         ("4", "Staff Data Scientist", "San Francisco, CA")),  # not my level
-        "ramp": board(("9", "Solutions Engineer", "Remote, US")),
+        "ramp": board(("9", "Integration Engineer", "Remote, US"),
+                      ("8", "Solutions Engineer", "Remote, US")),  # presales: not a fit
     }  # fmt: skip
     r = run(store, sns, later)
     assert len(sns.sent) == 1  # one email per round
@@ -64,7 +65,7 @@ def test_first_round_remembers_then_one_email_for_the_jobs_that_fit(tmp_path):
     assert msg["Subject"] == "Job Radar: just posted at OpenAI, Ramp (2)"
     assert "Analytics Engineer at OpenAI" in msg["Message"] and "https://x/9" in msg["Message"]
     assert "Account Executive" not in msg["Message"] and "Staff Data" not in msg["Message"]
-    assert r["emailed"] == ["OpenAI: Analytics Engineer", "Ramp: Solutions Engineer"]
+    assert r["emailed"] == ["OpenAI: Analytics Engineer", "Ramp: Integration Engineer"]
 
     run(store, sns, later)  # nothing changed: quiet
     assert len(sns.sent) == 1

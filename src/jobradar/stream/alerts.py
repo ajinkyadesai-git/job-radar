@@ -10,8 +10,9 @@ is read again (at-least-once). Event ids already alerted are remembered in a sma
 re-read never alerts twice: each alert is sent exactly once.
 
 The filter is a quick first pass on the title and location (the full rules run in the daily
-batch): data, analytics, ML/AI, solutions and integration roles in the US, not Senior or
-Staff+, sales, managers or interns.
+batch), matched to the target lanes: data engineering, analytics and BI, data analyst and
+scientist, integration, FDE and AI engineer roles anywhere in the US, plus software engineer
+roles in the target cities. Not Senior or Staff+, presales, sales, hardware or research.
 """
 
 from __future__ import annotations
@@ -26,30 +27,63 @@ from pathlib import Path
 
 from jobradar.stream.events import POSTED, TOPIC, PostingEvent
 
-ROLE = re.compile(
-    r"(?i)\bdata\b|analytic|machine learning|\bml\b|\bai\b|applied ai|\bllm|business intelligence"
-    r"|\bbi\b|solutions? (engineer|architect)|forward deployed|\bfde\b|integration|implementation"
+# Dec 11: matched to the target list (Inbox_Log_Dec2026 lanes). Data and AI lanes alert
+# anywhere in the US; software engineering only in the target cities (it is the noisiest lane).
+DATA_AI = re.compile(
+    r"(?i)data engineer|analytics engineer|business intelligence|\bbi (engineer|developer|analyst)"
+    r"|data analyst|analytics analyst|product analyst|business (systems )?analyst|data scientist"
+    r"|data product|data platform engineer|integrations? (engineer|developer)|forward deployed"
+    r"|\bfde\b|\bai engineer|applied ai|\bllm|ai solutions engineer|implementation engineer"
+)
+SOFTWARE = re.compile(
+    r"(?i)software (engineer|developer)|\bsde\b|full[ -]?stack|front[ -]?end|back[ -]?end"
+    r"|application (engineer|developer)"
 )
 NOT_MY_LEVEL = re.compile(
-    r"(?i)\bstaff\b|principal|director|\bhead\b|\bvp\b|manager|\bintern|internship|\blead\b"
-    r"|\bsenior\b|\bsr\b|\biii\b|\biv\b"  # Dec 9: senior roles were most of the alert noise
+    r"(?i)\bstaff\b|principal|distinguished|director|\bhead\b|\bvp\b|manager|\bintern"
+    r"|internship|\blead\b|\bsenior\b|\bsr\b|\biii\b|\biv\b|\bfounding\b|\bphd\b"
 )
-# Sales titles that mention AI or data ("Account Executive, AI Startups") are still sales.
+# Out of lane even when the title says data or AI: sales and presales (Solutions Architect /
+# Engineer are presales here), hardware and data centers, research, security ops.
 NOT_MY_ROLE = re.compile(
     r"(?i)account (executive|manager)|\bsales\b|business development|\b[sb]dr\b|partner manager"
+    r"|solutions? (architect|consultant)|(?<!ai )solutions engineer|sales engineer|data cent(er|re)"
+    r"|electrical|mechanical|hardware|firmware|embedded|research (scientist|engineer)|\brecruit"
+    r"|site reliability|\bsre\b|\bnetwork engineer|\bios\b|android|game|graphics"
+    r"|public sector|federal|government|clearance"
 )
 US = re.compile(
     r"(?i)united states|\busa?\b|remote.*\bus\b|, (AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN"
     r"|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX"
     r"|UT|VT|VA|WA|WV|WI|WY)\b|san francisco|new york|seattle|palo alto|mountain view|austin"
 )
+NOT_US = re.compile(
+    r"(?i)canada|toronto|vancouver|montreal|london|\buk\b|united kingdom|ireland|dublin|india"
+    r"|bangalore|bengaluru|hyderabad|mexico|brazil|germany|berlin|france|paris|netherlands"
+    r"|amsterdam|spain|poland|israel|singapore|japan|tokyo|australia|sydney|korea|emea|apac"
+)
+# Target cities: Bay Area, Seattle area, Dallas area, Austin, Atlanta (and US-remote).
+TARGET_CITY = re.compile(
+    r"(?i)san francisco|\bsf\b|bay area|south san francisco|oakland|san jose|santa clara|sunnyvale"
+    r"|mountain view|palo alto|menlo park|redwood city|san mateo|foster city|fremont|cupertino"
+    r"|seattle|bellevue|redmond|kirkland|dallas|plano|irving|frisco|richardson|addison|austin"
+    r"|atlanta|alpharetta|remote"
+)
+
+
+def in_target_city(where: str) -> bool:
+    return bool(TARGET_CITY.search(where or ""))
 
 
 def worth_alerting(e: PostingEvent) -> bool:
     title, where = e.title or "", e.location or ""
-    return (e.event == POSTED and bool(ROLE.search(title)) and not NOT_MY_LEVEL.search(title)
-            and not NOT_MY_ROLE.search(title)
-            and (not where or bool(US.search(where))))  # fmt: skip
+    if e.event != POSTED or NOT_MY_LEVEL.search(title) or NOT_MY_ROLE.search(title):
+        return False
+    if where and (NOT_US.search(where) or not (US.search(where) or in_target_city(where))):
+        return False
+    if DATA_AI.search(title):
+        return True
+    return bool(SOFTWARE.search(title)) and (not where or in_target_city(where))
 
 
 class SeenIds:
