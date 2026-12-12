@@ -233,3 +233,88 @@ def test_events_from_before_the_relisted_field_still_read():
     )
     e = PostingEvent.from_json(old_style)
     assert e.relisted is False and e.first_published is None
+
+
+# Lines from the two Twilio postings that got through on Dec 12, 2026 (title filter only).
+TWILIO_L3 = (
+    "Join the team as Twilio's next Senior Software Engineer. *Required: 5+ years writing "
+    "production-grade backend code, with proficiency in Go. Location This role will be remote, "
+    "but is not eligible to be hired in San Francisco, CA, Oakland, CA, San Jose, CA, or the "
+    "surrounding areas. Based in California (outside of the San Francisco Bay area): $153,280"
+)
+TWILIO_L2 = (
+    "Mentoring, with guidance from senior engineers. *Required: 4+ years of professional "
+    "software engineering experience. Location This role will be remote, but is not eligible "
+    "to be hired in CA, CT, NJ, NY, PA, WA. Based in the San Francisco Bay area, California: "
+    "$140,720-$175,900"
+)
+FINE = (
+    "We're looking for a Data Analyst with 2+ years of SQL; 5+ years of Tableau is a plus. You "
+    "will work with senior analysts. Based in California (outside of the San Francisco Bay "
+    "area): $120,000. Do you now or in the future require sponsorship?"
+)
+
+
+def test_the_posting_text_rules_out_what_the_title_hides():
+    from jobradar.stream.alerts import posting_says_skip, years_asked
+
+    assert posting_says_skip(TWILIO_L3, "Remote - US") == "asks 5+ years"
+    assert posting_says_skip(TWILIO_L3.replace("5+", "3+"), "Remote - US") == "senior role"
+    assert posting_says_skip(TWILIO_L2, "Remote - US") == "remote but not hiring in California"
+    assert posting_says_skip(TWILIO_L2, "Austin, TX") is None  # the CA rule is for remote roles
+    assert years_asked(FINE) == 2 and posting_says_skip(FINE, "Remote - US") is None
+    assert posting_says_skip("We are unable to sponsor visas for this role.", "Austin, TX")
+    assert posting_says_skip("Requires an active security clearance.", "Dallas, TX")
+    assert posting_says_skip("3-5 years of experience in SQL.", "Seattle, WA") is None
+    assert posting_says_skip("Minimum of 6 years in data.", "Seattle, WA") == "asks 6+ years"
+    assert posting_says_skip(None, "Remote - US") is None  # no text, no verdict
+
+
+def test_the_email_drops_jobs_whose_posting_rules_them_out():
+    from jobradar.stream.cloud import EmailSink
+
+    class SNS:
+        sent: list = []
+
+        def publish(self, **kw):
+            self.sent.append(kw)
+
+    texts = {"greenhouse:1": TWILIO_L3, "greenhouse:2": TWILIO_L2, "greenhouse:3": FINE}
+
+    def read(e):
+        if e.posting_key == "greenhouse:4":
+            raise RuntimeError("board down")
+        return texts.get(e.posting_key)
+
+    events = [
+        _ev(k, t, "Remote - US")
+        for k, t in (
+            ("1", "Software Engineer (L3)"),
+            ("2", "Software Engineer (L2)"),
+            ("3", "Data Analyst"),
+            ("4", "Data Engineer"),
+        )
+    ]
+    sink = EmailSink(SNS(), "arn", read)
+    sink.send(events)
+    assert [e.title for e in sink.emailed] == ["Data Analyst", "Data Engineer"]  # unread: kept
+    assert sink.skipped == [
+        "Twilio: Software Engineer (L3) (asks 5+ years)",
+        "Twilio: Software Engineer (L2) (remote but not hiring in California)",
+    ]
+
+
+def _ev(posting_id, title, location):
+    from jobradar.stream.events import POSTED, PostingEvent
+
+    return PostingEvent(
+        event_id=posting_id,
+        event=POSTED,
+        posting_key=f"greenhouse:{posting_id}",
+        company="twilio",
+        company_name="Twilio",
+        title=title,
+        location=location,
+        url=f"https://x/{posting_id}",
+        observed_at="2026-12-12T15:50:00Z",
+    )

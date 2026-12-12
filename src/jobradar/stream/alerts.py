@@ -13,6 +13,8 @@ The filter is a quick first pass on the title and location (the full rules run i
 batch), matched to the target lanes: data engineering, analytics and BI, data analyst and
 scientist, integration, FDE and AI engineer roles anywhere in the US, plus software engineer
 roles in the target cities. Not Senior or Staff+, presales, sales, hardware or research.
+For the jobs that pass, the cloud check also reads the posting itself (posting_says_skip):
+5+ years, a senior role, no sponsorship or clearance, or remote but not hiring in California.
 """
 
 from __future__ import annotations
@@ -73,6 +75,55 @@ TARGET_CITY = re.compile(
 
 def in_target_city(where: str) -> bool:
     return bool(TARGET_CITY.search(where or ""))
+
+
+# Dec 12: the title alone let through "Software Engineer (L3)" at Twilio (the posting says
+# "Senior Software Engineer", 5+ years) and a remote role that "is not eligible to be hired in
+# CA". So for the few jobs that pass the title filter, the posting text is read as well.
+MAX_YEARS = 4  # about 3.5 to 4 years of experience: 4+ is fine, 5+ is a stretch
+YEARS = re.compile(
+    r"(?i)\b(\d{1,2})\s*(?:\+|plus|or more)\s*years|\bat least (\d{1,2})\s*years"
+    r"|\bminimum (?:of )?(\d{1,2})\s*years|\b(\d{1,2})\s*(?:-|\u2013|to)\s*\d{1,2}\s*years"
+)
+SENIOR_ROLE = re.compile(
+    r"(?i)\b(?:as an?|as our|next|hiring an?|seeking an?|looking for an?)\s+"
+    r"(?:senior|sr\.?|staff|principal|lead)\b(?!\s+(?:engineers|leaders|leadership|stakeholders))"
+)
+CANT_HIRE = re.compile(
+    r"(?i)not (?:be )?(?:eligible|able) to (?:be )?hire|can(?:no|')t (?:hire|employ)"
+    r"|unable to (?:hire|employ)|not hiring in|not hireable|excluding"
+)
+CALIFORNIA = re.compile(r"\bCA\b|California|San Francisco|Bay Area|San Jose|Oakland")
+NO_SPONSOR = re.compile(
+    r"(?i)\b(?:not|unable to|cannot|can't|won't|will not|do not|does not|no)\b[^.\n]{0,40}"
+    r"\bsponsor|u\.?s\.? citizen(?:ship)? (?:is )?required|must be a u\.?s\.? citizen"
+    r"|security clearance|green card holders? only"
+)
+
+
+def years_asked(text: str) -> int | None:
+    """The smallest 'N+ years' in a posting (postings list the base ask and extras)."""
+    found = [int(n) for m in YEARS.finditer(text) for n in m.groups() if n]
+    found = [n for n in found if 0 < n < 20]
+    return min(found) if found else None
+
+
+def posting_says_skip(text: str | None, location: str | None) -> str | None:
+    """Why the posting itself rules the job out, or None. No text means no verdict."""
+    if not text:
+        return None
+    if NO_SPONSOR.search(text):
+        return "no sponsorship or clearance"
+    years = years_asked(text)
+    if years is not None and years > MAX_YEARS:
+        return f"asks {years}+ years"
+    if SENIOR_ROLE.search(text):
+        return "senior role"
+    if "remote" in (location or "").lower():
+        for sentence in re.split(r"[.!?\n]", text):
+            if CANT_HIRE.search(sentence) and CALIFORNIA.search(sentence):
+                return "remote but not hiring in California"
+    return None
 
 
 def worth_alerting(e: PostingEvent) -> bool:
