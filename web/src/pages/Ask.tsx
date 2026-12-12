@@ -6,8 +6,8 @@ import type { AskResult } from "../types";
 
 const EXAMPLES = [
   "Which companies have the most open data engineering jobs?",
-  "What does Ramp pay engineers on its visa filings?",
-  "Which companies sponsor the most software engineers?",
+  "What does Ramp pay engineers in its wage filings?",
+  "Which companies file for the most software engineers?",
 ];
 
 export default function Ask() {
@@ -60,7 +60,7 @@ export default function Ask() {
           rows={2}
           maxLength={500}
           value={question}
-          placeholder="For example: which sponsors post the most integration roles?"
+          placeholder="For example: which companies post the most integration roles?"
           onChange={(e) => setQuestion(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {

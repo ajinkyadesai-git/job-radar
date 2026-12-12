@@ -41,11 +41,11 @@ function Visitor({ onMatches }: { onMatches: (jobs: MatchJob[] | null) => void }
   return (
     <section aria-labelledby="visitor-title">
       <h2 id="visitor-title" className="lede">
-        Find fresh tech jobs at visa sponsors that match your resume.
+        Find fresh tech jobs that match your resume.
       </h2>
       <p className="sub">
-        Jobs from the last two weeks at companies that sponsor visas, open in the US, with no
-        "won't sponsor" wording. Ranked by the share of each job's skills you have.
+        Jobs from the last two weeks, open in the US, from employers with public wage filings.
+        Ranked by the share of each job's skills you have.
       </p>
       <ResumeMatch onResults={onMatches} startOpen />
     </section>
@@ -82,8 +82,8 @@ function MyList({
     <section aria-labelledby="today-title">
       <h2 id="today-title" className="lede">
         {data
-          ? `The ${plural(jobs.length, "best-fitting new job")} at ${plural(sponsors, "company", "companies")} that sponsor visas.`
-          : "New jobs at companies that sponsor visas, best fit first."}
+          ? `The ${plural(jobs.length, "best-fitting new job")} at ${plural(sponsors, "company", "companies")} with public wage filings.`
+          : "New jobs from employers with public wage filings, best fit first."}
       </h2>
       <p className="sub">
         At my level: up to 5 years of experience asked. Fit comes from a model trained on 200 jobs
@@ -148,7 +148,7 @@ function MyList({
                   <dd>{payRange(j.salary_min_yearly_usd, j.salary_max_yearly_usd)}</dd>
                 </div>
                 <div>
-                  <dt>Visa filings</dt>
+                  <dt>Wage filings</dt>
                   <dd>{j.company_lca_filings?.toLocaleString("en-US") ?? "None found"}</dd>
                 </div>
                 <div>
