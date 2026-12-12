@@ -15,7 +15,7 @@ companies:
   # --- Ashby -----------------------------------------------------------------
   - { slug: crusoe,      name: Crusoe,      source: ashby,      board_token: crusoe }
   - { slug: openai,      name: OpenAI,      source: ashby,      board_token: openai, tier: A }
-  - { slug: notion,      name: Notion,      source: ashby,      board_token: notion }
+  - { slug: notion,      name: Notion,      source: ashby,      board_token: notion, tier: A }
   - { slug: ramp,        name: Ramp,        source: ashby,      board_token: ramp, tier: A }
   - { slug: linear,      name: Linear,      source: ashby,      board_token: linear }
   - { slug: replit,      name: Replit,      source: ashby,      board_token: replit }
@@ -26,52 +26,52 @@ companies:
   - { slug: databricks,  name: Databricks,  source: greenhouse, board_token: databricks, tier: A }
   - { slug: stripe,      name: Stripe,      source: greenhouse, board_token: stripe, tier: A }
   - { slug: airbnb,      name: Airbnb,      source: greenhouse, board_token: airbnb, tier: A }
-  - { slug: figma,       name: Figma,       source: greenhouse, board_token: figma }
-  - { slug: discord,     name: Discord,     source: greenhouse, board_token: discord }
+  - { slug: figma,       name: Figma,       source: greenhouse, board_token: figma, tier: A }
+  - { slug: discord,     name: Discord,     source: greenhouse, board_token: discord, tier: A }
   - { slug: dropbox,     name: Dropbox,     source: greenhouse, board_token: dropbox }
   - { slug: robinhood,   name: Robinhood,   source: greenhouse, board_token: robinhood }
   - { slug: coinbase,    name: Coinbase,    source: greenhouse, board_token: coinbase }
-  - { slug: instacart,   name: Instacart,   source: greenhouse, board_token: instacart }
-  - { slug: lyft,        name: Lyft,        source: greenhouse, board_token: lyft }
-  - { slug: pinterest,   name: Pinterest,   source: greenhouse, board_token: pinterest }
-  - { slug: reddit,      name: Reddit,      source: greenhouse, board_token: reddit }
+  - { slug: instacart,   name: Instacart,   source: greenhouse, board_token: instacart, tier: A }
+  - { slug: lyft,        name: Lyft,        source: greenhouse, board_token: lyft, tier: A }
+  - { slug: pinterest,   name: Pinterest,   source: greenhouse, board_token: pinterest, tier: A }
+  - { slug: reddit,      name: Reddit,      source: greenhouse, board_token: reddit, tier: A }
   - { slug: gitlab,      name: GitLab,      source: greenhouse, board_token: gitlab }
-  - { slug: datadog,     name: Datadog,     source: greenhouse, board_token: datadog }
-  - { slug: samsara,     name: Samsara,     source: greenhouse, board_token: samsara }
+  - { slug: datadog,     name: Datadog,     source: greenhouse, board_token: datadog, tier: A }
+  - { slug: samsara,     name: Samsara,     source: greenhouse, board_token: samsara, tier: A }
   - { slug: scale-ai,    name: Scale AI,    source: greenhouse, board_token: scaleai }
-  - { slug: affirm,      name: Affirm,      source: greenhouse, board_token: affirm }
+  - { slug: affirm,      name: Affirm,      source: greenhouse, board_token: affirm, tier: A }
   - { slug: asana,       name: Asana,       source: greenhouse, board_token: asana }
-  - { slug: twilio,      name: Twilio,      source: greenhouse, board_token: twilio }
+  - { slug: twilio,      name: Twilio,      source: greenhouse, board_token: twilio, tier: A }
   - { slug: mongodb,     name: MongoDB,     source: greenhouse, board_token: mongodb, tier: A }
 
 # Added Nov 6 (CR10): public Greenhouse or Ashby boards found with `jobradar discover`,
 # kept only with 10+ technical H-1B filings in Jul 2025 to Jun 2026 (sql/discovery_h1b_check.sql).
-  - { slug: snowflake,        name: Snowflake,        source: ashby,      board_token: snowflake }
+  - { slug: snowflake,        name: Snowflake,        source: ashby,      board_token: snowflake, tier: A }
   - { slug: doordash,         name: DoorDash,         source: greenhouse, board_token: doordashusa, tier: A }
   - { slug: waymo,            name: Waymo,            source: greenhouse, board_token: waymo, tier: A }
   - { slug: sofi,             name: SoFi,             source: greenhouse, board_token: sofi }
   - { slug: roblox,           name: Roblox,           source: greenhouse, board_token: roblox, tier: A }
-  - { slug: cloudflare,       name: Cloudflare,       source: greenhouse, board_token: cloudflare }
+  - { slug: cloudflare,       name: Cloudflare,       source: greenhouse, board_token: cloudflare, tier: A }
   - { slug: rubrik,           name: Rubrik,           source: greenhouse, board_token: rubrik }
-  - { slug: okta,             name: Okta,             source: greenhouse, board_token: okta }
-  - { slug: chime,            name: Chime,            source: greenhouse, board_token: chime }
+  - { slug: okta,             name: Okta,             source: greenhouse, board_token: okta, tier: A }
+  - { slug: chime,            name: Chime,            source: greenhouse, board_token: chime, tier: A }
   - { slug: duolingo,         name: Duolingo,         source: greenhouse, board_token: duolingo }
-  - { slug: harvey,           name: Harvey,           source: ashby,      board_token: harvey, tier: A }
+  - { slug: harvey,           name: Harvey,           source: ashby,      board_token: harvey }
   - { slug: box,              name: Box,              source: greenhouse, board_token: boxinc, tier: A }
   - { slug: verkada,          name: Verkada,          source: greenhouse, board_token: verkada }
   - { slug: upstart,          name: Upstart,          source: greenhouse, board_token: upstart }
   - { slug: peloton,          name: Peloton,          source: greenhouse, board_token: peloton }
-  - { slug: gusto,            name: Gusto,            source: greenhouse, board_token: gusto }
+  - { slug: gusto,            name: Gusto,            source: greenhouse, board_token: gusto, tier: A }
   - { slug: klaviyo,          name: Klaviyo,          source: greenhouse, board_token: klaviyo, tier: A }
-  - { slug: twitch,           name: Twitch,           source: greenhouse, board_token: twitch }
-  - { slug: together-ai,      name: Together AI,      source: greenhouse, board_token: togetherai, tier: A }
+  - { slug: twitch,           name: Twitch,           source: greenhouse, board_token: twitch, tier: A }
+  - { slug: together-ai,      name: Together AI,      source: greenhouse, board_token: togetherai }
   - { slug: nuro,             name: Nuro,             source: greenhouse, board_token: nuro }
   # Cursor's Ashby board was removed (404 since Nov 30, 2026; not on Greenhouse or Lever either).
   - { slug: cursor,           name: Cursor,           source: ashby,      board_token: cursor, enabled: false }
-  - { slug: sigma-computing,  name: Sigma Computing,  source: greenhouse, board_token: sigmacomputing }
+  - { slug: sigma-computing,  name: Sigma Computing,  source: greenhouse, board_token: sigmacomputing, tier: A }
   - { slug: navan,            name: Navan,            source: greenhouse, board_token: tripactions, tier: A }
   - { slug: glean,            name: Glean,            source: greenhouse, board_token: gleanwork, tier: A }
-  - { slug: toast,            name: Toast,            source: greenhouse, board_token: toast }
+  - { slug: toast,            name: Toast,            source: greenhouse, board_token: toast, tier: A }
   - { slug: flexport,         name: Flexport,         source: greenhouse, board_token: flexport }
   - { slug: plaid,            name: Plaid,            source: ashby,      board_token: plaid, tier: A }
   - { slug: sierra,           name: Sierra,           source: ashby,      board_token: sierra }
@@ -79,7 +79,7 @@ companies:
   - { slug: brex,             name: Brex,             source: greenhouse, board_token: brex, tier: A }
   - { slug: vanta,            name: Vanta,            source: ashby,      board_token: vanta }
   - { slug: faire,            name: Faire,            source: greenhouse, board_token: faire }
-  - { slug: workato,          name: Workato,          source: greenhouse, board_token: workato }
+  - { slug: workato,          name: Workato,          source: greenhouse, board_token: workato, tier: A }
   - { slug: carta,            name: Carta,            source: greenhouse, board_token: carta }
   - { slug: amplitude,        name: Amplitude,        source: ashby,      board_token: amplitude }
   - { slug: elastic,          name: Elastic,          source: greenhouse, board_token: elastic, tier: A }
@@ -89,7 +89,12 @@ companies:
   - { slug: perplexity,       name: Perplexity,       source: ashby,      board_token: perplexity }
   - { slug: oscar,            name: Oscar Health,     source: greenhouse, board_token: oscar }
   - { slug: zocdoc,           name: Zocdoc,           source: greenhouse, board_token: zocdoc }
-  - { slug: fivetran,         name: Fivetran,         source: greenhouse, board_token: fivetran }
+  - { slug: fivetran,         name: Fivetran,         source: greenhouse, board_token: fivetran, tier: A }
   - { slug: mercury,          name: Mercury,          source: greenhouse, board_token: mercury }
   - { slug: vercel,           name: Vercel,           source: greenhouse, board_token: vercel }
   - { slug: modal,            name: Modal,            source: ashby,      board_token: modal }
+  # --- Dec 11: target-list companies added to the 15-minute alerts (tokens checked Dec 11) ---
+  - { slug: coreweave,        name: CoreWeave,        source: greenhouse, board_token: coreweave, tier: A }
+  - { slug: onetrust,         name: OneTrust,         source: greenhouse, board_token: onetrust, tier: A }
+  - { slug: lambda,           name: Lambda,           source: ashby,      board_token: lambda, tier: A }
+  - { slug: cerebras,         name: Cerebras,         source: ashby,      board_token: cerebras, tier: A }

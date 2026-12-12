@@ -1,7 +1,7 @@
 slug,name,source,board_token,tier,enabled
 crusoe,Crusoe,ashby,crusoe,B,true
 openai,OpenAI,ashby,openai,A,true
-notion,Notion,ashby,notion,B,true
+notion,Notion,ashby,notion,A,true
 ramp,Ramp,ashby,ramp,A,true
 linear,Linear,ashby,linear,B,true
 replit,Replit,ashby,replit,B,true
@@ -10,48 +10,48 @@ anthropic,Anthropic,greenhouse,anthropic,A,true
 databricks,Databricks,greenhouse,databricks,A,true
 stripe,Stripe,greenhouse,stripe,A,true
 airbnb,Airbnb,greenhouse,airbnb,A,true
-figma,Figma,greenhouse,figma,B,true
-discord,Discord,greenhouse,discord,B,true
+figma,Figma,greenhouse,figma,A,true
+discord,Discord,greenhouse,discord,A,true
 dropbox,Dropbox,greenhouse,dropbox,B,true
 robinhood,Robinhood,greenhouse,robinhood,B,true
 coinbase,Coinbase,greenhouse,coinbase,B,true
-instacart,Instacart,greenhouse,instacart,B,true
-lyft,Lyft,greenhouse,lyft,B,true
-pinterest,Pinterest,greenhouse,pinterest,B,true
-reddit,Reddit,greenhouse,reddit,B,true
+instacart,Instacart,greenhouse,instacart,A,true
+lyft,Lyft,greenhouse,lyft,A,true
+pinterest,Pinterest,greenhouse,pinterest,A,true
+reddit,Reddit,greenhouse,reddit,A,true
 gitlab,GitLab,greenhouse,gitlab,B,true
-datadog,Datadog,greenhouse,datadog,B,true
-samsara,Samsara,greenhouse,samsara,B,true
+datadog,Datadog,greenhouse,datadog,A,true
+samsara,Samsara,greenhouse,samsara,A,true
 scale-ai,Scale AI,greenhouse,scaleai,B,true
-affirm,Affirm,greenhouse,affirm,B,true
+affirm,Affirm,greenhouse,affirm,A,true
 asana,Asana,greenhouse,asana,B,true
-twilio,Twilio,greenhouse,twilio,B,true
+twilio,Twilio,greenhouse,twilio,A,true
 mongodb,MongoDB,greenhouse,mongodb,A,true
-snowflake,Snowflake,ashby,snowflake,B,true
+snowflake,Snowflake,ashby,snowflake,A,true
 doordash,DoorDash,greenhouse,doordashusa,A,true
 waymo,Waymo,greenhouse,waymo,A,true
 sofi,SoFi,greenhouse,sofi,B,true
 roblox,Roblox,greenhouse,roblox,A,true
-cloudflare,Cloudflare,greenhouse,cloudflare,B,true
+cloudflare,Cloudflare,greenhouse,cloudflare,A,true
 rubrik,Rubrik,greenhouse,rubrik,B,true
-okta,Okta,greenhouse,okta,B,true
-chime,Chime,greenhouse,chime,B,true
+okta,Okta,greenhouse,okta,A,true
+chime,Chime,greenhouse,chime,A,true
 duolingo,Duolingo,greenhouse,duolingo,B,true
-harvey,Harvey,ashby,harvey,A,true
+harvey,Harvey,ashby,harvey,B,true
 box,Box,greenhouse,boxinc,A,true
 verkada,Verkada,greenhouse,verkada,B,true
 upstart,Upstart,greenhouse,upstart,B,true
 peloton,Peloton,greenhouse,peloton,B,true
-gusto,Gusto,greenhouse,gusto,B,true
+gusto,Gusto,greenhouse,gusto,A,true
 klaviyo,Klaviyo,greenhouse,klaviyo,A,true
-twitch,Twitch,greenhouse,twitch,B,true
-together-ai,Together AI,greenhouse,togetherai,A,true
+twitch,Twitch,greenhouse,twitch,A,true
+together-ai,Together AI,greenhouse,togetherai,B,true
 nuro,Nuro,greenhouse,nuro,B,true
 cursor,Cursor,ashby,cursor,B,false
-sigma-computing,Sigma Computing,greenhouse,sigmacomputing,B,true
+sigma-computing,Sigma Computing,greenhouse,sigmacomputing,A,true
 navan,Navan,greenhouse,tripactions,A,true
 glean,Glean,greenhouse,gleanwork,A,true
-toast,Toast,greenhouse,toast,B,true
+toast,Toast,greenhouse,toast,A,true
 flexport,Flexport,greenhouse,flexport,B,true
 plaid,Plaid,ashby,plaid,A,true
 sierra,Sierra,ashby,sierra,B,true
@@ -59,7 +59,7 @@ nextdoor,Nextdoor,greenhouse,nextdoor,B,true
 brex,Brex,greenhouse,brex,A,true
 vanta,Vanta,ashby,vanta,B,true
 faire,Faire,greenhouse,faire,B,true
-workato,Workato,greenhouse,workato,B,true
+workato,Workato,greenhouse,workato,A,true
 carta,Carta,greenhouse,carta,B,true
 amplitude,Amplitude,ashby,amplitude,B,true
 elastic,Elastic,greenhouse,elastic,A,true
@@ -69,7 +69,11 @@ benchling,Benchling,ashby,benchling,B,true
 perplexity,Perplexity,ashby,perplexity,B,true
 oscar,Oscar Health,greenhouse,oscar,B,true
 zocdoc,Zocdoc,greenhouse,zocdoc,B,true
-fivetran,Fivetran,greenhouse,fivetran,B,true
+fivetran,Fivetran,greenhouse,fivetran,A,true
 mercury,Mercury,greenhouse,mercury,B,true
 vercel,Vercel,greenhouse,vercel,B,true
 modal,Modal,ashby,modal,B,true
+coreweave,CoreWeave,greenhouse,coreweave,A,true
+onetrust,OneTrust,greenhouse,onetrust,A,true
+lambda,Lambda,ashby,lambda,A,true
+cerebras,Cerebras,ashby,cerebras,A,true

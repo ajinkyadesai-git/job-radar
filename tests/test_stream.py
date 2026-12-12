@@ -111,6 +111,42 @@ def test_the_alert_filter():
     assert not worth_alerting(event("Data Engineer", kind=CLOSED))  # only new jobs
 
 
+def test_the_alert_filter_matches_the_target_list():
+    # Dec 9-11 alerts that did not fit: presales, data centers, PhD programs
+    assert not worth_alerting(event("Specialist Solutions Architect, Crypto & Stablecoin", "US-NY"))
+    assert not worth_alerting(event("Solutions Architect", "Austin"))
+    assert not worth_alerting(
+        event("Solutions Architect - Digital Native", "Northeast - United States")
+    )
+    assert not worth_alerting(
+        event("Data Center Electrical Engineer", "Remote-Friendly, United States")
+    )
+    assert not worth_alerting(event("[2027] Data Scientist - PhD Early Career - Economy",
+                                    "San Mateo, CA, United States"))  # fmt: skip
+    # Data and AI lanes: anywhere in the US
+    assert worth_alerting(event("Analytics Engineer", "New York, NY"))
+    assert worth_alerting(event("Data Analyst II", "Remote - US"))
+    assert worth_alerting(event("Business Intelligence Engineer", "Seattle, WA"))
+    assert worth_alerting(event("AI Solutions Engineer", "Camden, NJ"))
+    assert not worth_alerting(event("Data Engineer", "Remote - Canada"))
+    assert not worth_alerting(event("Software Engineer (L2)", "Remote - Ireland"))
+    assert not worth_alerting(event("Applied AI Engineer, Public Sector", "Washington, DC"))
+    # Software engineering: target cities only
+    assert worth_alerting(event("Software Engineer, Payments", "South San Francisco, CA"))
+    assert worth_alerting(event("Full Stack Engineer", "Austin, TX"))
+    assert not worth_alerting(event("Software Engineer, Payments", "New York, NY"))
+    assert not worth_alerting(event("Senior Software Engineer", "Seattle, WA"))
+
+
+def test_the_email_puts_target_cities_first():
+    from jobradar.stream.cloud import email
+
+    _, body = email([event("Analytics Engineer", "New York, NY"),
+                     event("Data Engineer", "Seattle, WA")])  # fmt: skip
+    assert body.index("Seattle") < body.index("New York")
+    assert "* New: Data Engineer" in body
+
+
 def test_a_redelivered_event_alerts_only_once(tmp_path):
     sent = []
     seen = SeenIds(tmp_path / "seen.json")
