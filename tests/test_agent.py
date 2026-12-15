@@ -254,3 +254,41 @@ def test_public_schema_drops_the_private_table_and_column():
     out = public_schema(text)
     assert "fit_score" not in out and "mart_new_postings" not in out
     assert "fct_postings:" in out and "dim_employer:" in out
+
+
+# --- Dec 15 incident: an unclosed quote made sqlglot raise TokenError, a bare 500 on /ask ---
+
+
+def test_unclosed_quote_is_refused_not_raised():
+    with pytest.raises(SqlRejected, match="quotes"):
+        check("select company from dim_employer where company = 'Ramp order by 1 desc limit 20")
+
+
+def test_loop_recovers_when_the_model_sends_sql_with_an_unclosed_quote():
+    client = ScriptedClient(
+        [
+            response(
+                [block_tool("select company from fct_postings where title ilike '%data")],
+                "tool_use",
+            ),
+            response([block_tool("select company from fct_postings limit 5", "t2")], "tool_use"),
+            response([block_text("Stripe leads.")], "end_turn"),
+        ]
+    )
+    r = ask("Which companies have the most open data engineering jobs?", client, FakeRunner())
+    assert r.answer == "Stripe leads."
+    assert [q["ok"] for q in r.queries] == [False, True]
+
+
+def test_a_crashing_tool_becomes_a_message_to_the_model():
+    from jobradar.agent.assistant import _run_tool
+
+    class Boom:
+        calls: list = []
+
+        def __call__(self, sql):
+            raise RuntimeError("bug")
+
+    spec = {"input_schema": {"properties": {"sql": {}}, "required": ["sql"]}}
+    out, detail = _run_tool({"run_sql": (spec, Boom())}, "run_sql", {"sql": "select 1"})
+    assert out.startswith("Tool run_sql failed: RuntimeError") and detail == "run_sql: error"

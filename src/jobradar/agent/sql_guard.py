@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 import sqlglot
 from sqlglot import exp
-from sqlglot.errors import ParseError
+from sqlglot.errors import ParseError, SqlglotError
 
 GOLD_TABLES = (
     "dim_employer",
@@ -73,6 +73,8 @@ def check(
         raise SqlRejected(
             f"could not parse the query: {e.errors[0]['description'] if e.errors else e}"
         ) from None
+    except SqlglotError as e:  # e.g. TokenError from an unclosed quote or backtick
+        raise SqlRejected(f"could not read the query (check quotes and backticks): {e}") from None
     if len(statements) != 1:
         raise SqlRejected("send exactly one SQL statement (no ';' between statements)")
     tree = statements[0]

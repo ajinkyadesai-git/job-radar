@@ -7,6 +7,7 @@ checked by the SQL guard, every tool result marked as untrusted data, and a trac
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
 from dataclasses import asdict, dataclass, field
@@ -229,7 +230,11 @@ def _run_tool(handlers: dict, name: str, args: dict) -> tuple[str, str]:
     if missing:
         return f"Missing argument(s) for {name}: {', '.join(missing)}", f"{name}: missing args"
     before = len(obj.calls)
-    output = obj(**kwargs)
+    try:
+        output = obj(**kwargs)
+    except Exception as e:  # a tool bug must not turn the whole answer into a 500
+        logging.getLogger(__name__).exception("tool %s failed", name)
+        return f"Tool {name} failed: {type(e).__name__}: {str(e)[:300]}", f"{name}: error"
     detail = obj.calls[-1].detail if len(obj.calls) > before else name
     return output, detail
 
