@@ -156,8 +156,8 @@ data changes daily.
 
 Haiku answered as accurately as Sonnet on the categories the public site needs, about 40%
 faster and 17 times cheaper, so the public Ask runs on Haiku. On every PR that changes the
-assistant, CI runs the safety and honesty questions and a regression on the 51 questions that
-can run without the laptop. Reports: [`evals/results/`](evals/results/).
+assistant, CI runs the safety and honesty questions and a regression on the 43 questions that
+can run without the laptop's resume and search index. Reports: [`evals/results/`](evals/results/).
 
 ### Multi-agent Ask: router, data agent, job-fit agent
 
@@ -195,6 +195,18 @@ flowchart LR
   checked against a made-up profile. Targets: routing 95%+, verdict agreement 80%+, and 100%
   on hard blockers. They run in CI on every PR (`jobradar eval-agents --strict`). Scores:
   [`evals/results/agents-latest.md`](evals/results/agents-latest.md).
+
+| Eval (Haiku 5.5, Dec 17) | Result | Target |
+|---|---|---|
+| Router: right agent | 30 of 30 | 95% |
+| Job-fit: same verdict as the label | 19 of 20 | 80% |
+| Job-fit: never Apply with a hard blocker | 5 of 5 | 100% |
+| Job-fit: valid JSON | 20 of 20 | 100% |
+| Data agent regression, all 57 (laptop) | 55 of 57 | at least 55 |
+| Data agent regression, 43 that run in CI | 40 of 43 | at least 40 |
+
+Router plus job-fit evals: about $0.0002 and 0.8 s per question. The full 57-question data
+agent run: $0.11.
 
 ```bash
 jobradar eval-agents          # router and job-fit evals, about 2 cents
