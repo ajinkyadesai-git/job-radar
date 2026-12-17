@@ -45,11 +45,24 @@ export interface Insights {
   }[];
 }
 
+export interface FitVerdict {
+  verdict: "Apply" | "Maybe" | "Skip";
+  reason: string;
+  match_score: number | null;
+  skills_matched: string[];
+  skills_missing: string[];
+  keywords_to_add: string[];
+  authorization_flags: string[];
+}
+
 export interface AskResult {
   answer: string;
+  agent: "sql" | "fit" | "router";
+  fit: FitVerdict | null;
   model: string;
   tools: string[];
   seconds: number;
+  cost_usd: number;
   questions_left_today: number | null;
 }
 

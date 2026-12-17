@@ -1,0 +1,35 @@
+name: evals-agents
+
+# The router and job-fit agent evals, on every pull request: 30 routing questions and 20
+# made-up postings against a made-up profile (evals/agents/). No warehouse, no resume.
+# About 2 cents a run on the CI-only Anthropic key. Fails if a target is missed:
+# router 95%+, job-fit 80%+ agreement, 100% on hard blockers, 100% valid JSON.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-agents-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY_CI }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[api]"
+      - name: Router and job-fit evals
+        run: jobradar eval-agents --strict
+      - name: Scores in the run summary
+        if: always()
+        run: cat evals/results/agents-latest.md >> "$GITHUB_STEP_SUMMARY" || true

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
+import { saveProfile } from "../profile";
 import { payRange, plural, shortDay } from "../format";
 import { findSkills, guessYears, readResume, type SkillVocab } from "../resume";
 import type { MatchJob } from "../types";
@@ -82,6 +83,7 @@ export function ResumeMatch({
     if (!skills.length || !Number.isInteger(y) || y < 0 || y > 30) return;
     setBusy("matching");
     setError(null);
+    saveProfile({ skills, years: y });
     try {
       const result = await api.match({ skills, years: y, role_family: family || undefined });
       onResults(result.jobs);

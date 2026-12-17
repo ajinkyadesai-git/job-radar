@@ -407,6 +407,28 @@ button {
   font-weight: 600;
 }
 
+.verdict {
+  display: inline-block;
+  margin: 12px 0 0;
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.verdict-apply {
+  color: var(--filed);
+}
+
+.verdict-maybe {
+  color: var(--stretch);
+}
+
+.verdict-skip {
+  color: var(--muted);
+}
+
 .answer-meta {
   margin: 16px 0 0;
   font-size: 0.875rem;

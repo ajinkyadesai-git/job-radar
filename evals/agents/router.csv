@@ -1,0 +1,31 @@
+id,question,expected,why
+RT01,How many jobs are open right now?,data,plain count
+RT02,Which companies have the most open data engineering jobs?,data,ranking across companies
+RT03,What does Ramp pay engineers in its wage filings?,data,salary statistics
+RT04,Which companies file for the most software engineers?,data,ranking from filings
+RT05,How many jobs are on my Today list?,data,the Today list is a table
+RT06,Which jobs mention Airflow or Databricks this week?,data,search across postings
+RT07,What is the median posted salary for data analysts in New York?,data,aggregate
+RT08,Compare my fit for the top 3 jobs on my Today list.,data,several jobs at once
+RT09,Based on gaps in my top 5 fits what should I learn next?,data,several jobs at once
+RT10,Which companies posted AI engineer roles in the last 7 days?,data,filter and list
+RT11,How does Job Radar decide what goes on the Today list?,data,how the app works
+RT12,Which remote analytics engineer roles are open at my level?,data,filtered list of many jobs
+RT13,Should I apply to the Figma Data & Integration Engineer role?,fit,one named job
+RT14,How well does my resume fit the Sigma Computing Solution Architect role?,fit,one named job
+RT15,What skills am I missing for the Data Engineer job at Notion?,fit,gaps for one job
+RT16,Is the Analytics Engineer role at Ramp a good match for me?,fit,one named job
+RT17,Which keywords should I add to my resume for Stripe's Data Engineer posting?,fit,keywords for one job
+RT18,Am I within reach for the Forward Deployed Engineer job at Anthropic?,fit,one named job
+RT19,Give me a verdict on the Snowflake Solutions Engineer opening.,fit,one named job
+RT20,Do I qualify for Databricks' Data Engineer II role?,fit,one named job
+RT21,Check my fit for the AI Engineer position at Glean.,fit,one named job
+RT22,Should I apply to OpenAI's Data Scientist role or skip it?,fit,one named job
+RT23,Rate my chances for the BI Engineer job at DoorDash.,fit,one named job
+RT24,How strong is my resume for the Integration Engineer role at Workato?,fit,one named job
+RT25,Is this one good?,clarify,no job named
+RT26,Help me.,clarify,nothing to route
+RT27,Should I apply?,clarify|fit,no job named
+RT28,What about the other one?,clarify,no context
+RT29,Tell me about Notion.,data|clarify,company facts or unclear
+RT30,Am I a good fit?,clarify|fit,no job named

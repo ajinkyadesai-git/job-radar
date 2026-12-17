@@ -1,0 +1,9 @@
+{
+  "note": "A made-up profile for evals (not anyone's real resume): a data engineer with about 3 years of experience.",
+  "years": 3,
+  "skills": ["Python", "SQL", "Spark", "Databricks", "Delta Lake", "dbt", "Airflow", "Kafka", "AWS",
+             "Docker", "Kubernetes", "Terraform", "CI/CD", "Git", "FastAPI/Flask", "React", "TypeScript",
+             "Postgres", "Data modeling", "Data warehousing", "ETL/ELT", "Data quality", "LLMs", "RAG",
+             "Agents", "Prompt engineering", "LLM evals", "scikit-learn", "Machine learning", "Tableau",
+             "REST APIs", "pandas", "Statistics", "Linux"]
+}

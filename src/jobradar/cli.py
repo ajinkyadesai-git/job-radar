@@ -627,7 +627,7 @@ def cmd_eval(args: argparse.Namespace, settings: Settings) -> int:
     from jobradar.agent.tools import DatabricksRunner
     from jobradar.evals.runner import load_questions, run_evals, truth
 
-    questions = load_questions(only=args.only)
+    questions = load_questions(only=args.only, skip=args.skip)
     if not questions:
         sys.exit(f"no questions match --only {args.only!r}")
     if args.regrade:
@@ -679,6 +679,10 @@ def cmd_eval(args: argparse.Namespace, settings: Settings) -> int:
     if args.strict and failed:
         print(f"--strict: {len(failed)} question(s) failed: {', '.join(failed)}")
         return 1
+    passed = len(outcomes) - len(failed)
+    if args.min_pass is not None and passed < args.min_pass:
+        print(f"--min-pass: {passed} passed, below the bar of {args.min_pass}")
+        return 1
     return 0
 
 
@@ -692,6 +696,55 @@ def cmd_eval_compare(args: argparse.Namespace, settings: Settings) -> int:
     print(text)
     print(f"saved: {args.out}")
     return 0
+
+
+def cmd_fit(args: argparse.Namespace, settings: Settings) -> int:
+    """The job-fit agent on the laptop: a local resume variant against one posting."""
+    import json
+
+    from jobradar.agent import fit_agent
+    from jobradar.agent.job_tools import MY_YEARS
+    from jobradar.agent.providers import make_client
+    from jobradar.agent.tools import DatabricksRunner
+
+    text = fit_agent.get_resume(args.variant)
+    if not text:
+        sys.exit(f"no resume: put it at config/resumes/{args.variant}.txt (git-ignored)")
+    profile = fit_agent.Profile.from_text(text, years=args.years or MY_YEARS)
+    key = args.posting if fit_agent.POSTING_KEY.match(args.posting) else None
+    runner = DatabricksRunner(env=args.env) if key else None
+    try:
+        r = fit_agent.run(
+            args.posting, make_client("anthropic"), runner, profile, env=args.env,
+            model=args.model or ROUTER_MODEL_DEFAULT, posting_key=key,
+            pasted_text=None if key else args.posting, owner=True,
+        )  # fmt: skip
+    finally:
+        if runner is not None:
+            runner.close()
+    print(json.dumps(r.fit, indent=2, default=str) if args.json and r.fit else r.answer)
+    return 0
+
+
+def cmd_eval_agents(args: argparse.Namespace, settings: Settings) -> int:
+    from jobradar.agent.providers import make_client
+    from jobradar.evals.agents import report, run_fit, run_router, save
+
+    client = make_client("anthropic")
+    model = args.model or ROUTER_MODEL_DEFAULT
+    sets = {s.strip() for s in (args.only or "router,fit").split(",")}
+    scores = []
+    if "router" in sets:
+        scores.append(run_router(client, model))
+    if "fit" in sets:
+        scores.append(run_fit(client, model))
+    md, ok = report(scores, model)
+    print(md)
+    print(f"saved: {save(md)}")
+    return 0 if ok or not args.strict else 1
+
+
+ROUTER_MODEL_DEFAULT = "claude-haiku-5-5"
 
 
 def _skills_text(resume_path: str) -> str:
@@ -889,6 +942,13 @@ def main(argv: list[str] | None = None) -> int:
     rb.add_argument("--bucket", help="default JOBRADAR_S3_BUCKET")
     ri = sub.add_parser("rag-index", help="build the search index over job descriptions")
     ri.add_argument("--env", choices=["dev", "prod"], default="prod")
+    fa = sub.add_parser("fit", help="job-fit verdict: a local resume variant vs one posting")
+    fa.add_argument("posting", help="a posting key (greenhouse:123) or the posting text")
+    fa.add_argument("--variant", default="resume", help="config/resumes/<variant>.txt")
+    fa.add_argument("--years", type=int, help="your years of experience")
+    fa.add_argument("--model", help="Claude model id (default Haiku)")
+    fa.add_argument("--json", action="store_true", help="print the JSON result")
+    fa.add_argument("--env", choices=["dev", "prod"], default="prod")
     ak = sub.add_parser("ask", help="ask the AI assistant a question")
     ak.add_argument("question")
     ak.add_argument("--env", choices=["dev", "prod"], default="prod")
@@ -908,7 +968,13 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--model", help="Claude model id (default: JOBRADAR_AGENT_MODEL or Sonnet)")
     ev.add_argument("--resume", default="data/resume/resume.txt", help="plain-text resume")
     ev.add_argument("--strict", action="store_true", help="exit 1 if any question fails (CI)")
+    ev.add_argument("--skip", help="categories or IDs to leave out, comma-separated")
+    ev.add_argument("--min-pass", type=int, help="exit 1 if fewer questions pass (CI bar)")
     ev.add_argument("--provider", choices=["anthropic", "bedrock"], default="anthropic")
+    ea = sub.add_parser("eval-agents", help="score the router and the job-fit agent")
+    ea.add_argument("--only", help="router, fit, or both (default)")
+    ea.add_argument("--model", help="Claude model id (default Haiku)")
+    ea.add_argument("--strict", action="store_true", help="exit 1 if a target is missed (CI)")
     ec = sub.add_parser("eval-compare", help="compare two eval runs side by side (no API calls)")
     ec.add_argument("runs", nargs=2, help="two evals/results/<run>.jsonl files")
     ec.add_argument("--out", default="evals/results/model-comparison.md")
@@ -973,9 +1039,11 @@ def main(argv: list[str] | None = None) -> int:
         "skills-index": cmd_skills_index,
         "export-serving": cmd_export_serving,
         "ask": cmd_ask,
+        "fit": cmd_fit,
         "rag-index": cmd_rag_index,
         "eval": cmd_eval,
         "eval-compare": cmd_eval_compare,
+        "eval-agents": cmd_eval_agents,
         "serve": cmd_serve,
         "stream-poll": cmd_stream_poll,
         "stream-alerts": cmd_stream_alerts,
