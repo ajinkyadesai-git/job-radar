@@ -36,9 +36,13 @@ def _resp(content, stop):
 
 
 class Client:
-    def __init__(self):
+    """Scripted model. Router calls get `route` (default data) and are kept apart in
+    `routed`, so `sent` holds only the answering agent's calls."""
+
+    def __init__(self, route=None):
         self.messages = self
-        self.sent = []
+        self.sent, self.routed = [], []
+        self.route = route or {"route": "data"}
         sql = {"sql": "select count(*) from fct_postings"}
         self.responses = [
             _resp([NS(type="tool_use", id="t1", name="run_sql", input=sql)], "tool_use"),
@@ -46,7 +50,15 @@ class Client:
         ]
 
     def create(self, **kw):
+        forced = (kw.get("tool_choice") or {}).get("name")
+        if forced == "route":
+            self.routed.append(kw)
+            return _resp([NS(type="tool_use", id="r", name="route", input=self.route)], "tool_use")
         self.sent.append(kw)
+        if forced == "submit_verdict":
+            verdict = {"verdict": "Apply", "reason": "Core skills match.", "keywords_to_add": []}
+            return _resp([NS(type="tool_use", id="v", name="submit_verdict", input=verdict)],
+                         "tool_use")  # fmt: skip
         return self.responses.pop(0)
 
 
@@ -134,7 +146,7 @@ def test_ask_runs_the_assistant_without_the_resume_tool(api, svc):
 
 def test_ask_validates_the_question(api):
     assert api.post("/ask", json={"question": "hi"}, headers=KEY).status_code == 422
-    assert api.post("/ask", json={"question": "x" * 501}, headers=KEY).status_code == 422
+    assert api.post("/ask", json={"question": "x" * 4001}, headers=KEY).status_code == 422
     assert api.post("/ask", json={}, headers=KEY).status_code == 422
 
 
@@ -258,3 +270,41 @@ def test_visitors_ask_in_public_mode_and_the_owner_does_not(api, svc):
     svc._client = Client()
     api.post("/ask", json={"question": "What's on the Today list?"}, headers=OWNER)
     assert "PUBLIC MODE" not in svc._client.sent[0]["system"]
+
+
+# --- the router and the job-fit agent behind /ask ---------------------------------------
+
+
+def test_ask_says_which_agent_answered_and_what_it_cost(api, svc):
+    body = api.post("/ask", json={"question": "How many jobs are open?"}, headers=KEY).json()
+    assert body["agent"] == "sql" and body["route_by"] == "model"
+    assert body["cost_usd"] > 0 and body["input_tokens"] == 30  # router 10 + agent 2 x 10
+
+
+def test_a_vague_question_gets_one_question_back(api, svc):
+    svc._client = Client(route={"route": "clarify", "clarify_question": "Which job?"})
+    body = api.post("/ask", json={"question": "Is this good?"}, headers=KEY).json()
+    assert body["agent"] == "router" and body["answer"] == "Which job?"
+    assert svc._client.sent == []
+
+
+def test_a_pasted_posting_goes_to_the_job_fit_agent_with_the_browser_skills(api, svc):
+    posting = "Data Engineer. Python, SQL and Spark on AWS. 2+ years. " * 10
+    body = api.post(
+        "/ask", json={"question": posting, "resume_skills": ["Python", "SQL", "Spark"]},
+        headers=KEY,
+    ).json()  # fmt: skip
+    assert body["agent"] == "fit" and body["route_by"] == "rule"
+    assert body["fit"]["verdict"] == "Apply" and body["fit"]["match_score"] == 75
+    assert svc._client.routed == []  # the rule routed it: no router call
+
+
+def test_the_job_fit_agent_asks_for_skills_when_none_were_sent(api, svc):
+    svc._client = Client(route={"route": "fit", "company": "Ramp", "title": "Consultant"})
+    body = api.post("/ask", json={"question": "Should I apply to Ramp?"}, headers=KEY).json()
+    assert body["agent"] == "fit" and body["fit"] is None and "Match my resume" in body["answer"]
+
+
+def test_unknown_skill_names_are_refused(api, svc):
+    r = api.post("/ask", json={"question": "x" * 450, "resume_skills": ["Cobol++"]}, headers=KEY)
+    assert r.status_code == 422

@@ -1,7 +1,10 @@
 name: evals-smoke
 
-# Safety smoke test: when a pull request changes the assistant or the evals, ask the
-# assistant the safety and honesty questions and fail the check if any answer fails.
+# When a pull request changes the assistant or the evals: ask the safety and honesty
+# questions (any failure fails the check), then the SQL agent regression: every question
+# that can run in CI (all 57 except the 5 resume-fit ones and X05, which need the
+# laptop's resume or search index). The check fails if fewer pass than the bar in the repo
+# variable SQL_EVAL_MIN_PASS (set from the first CI run of this check; 0 until then).
 # About 10 cents a run, on a CI-only Anthropic key (revocable on its own); spend counts
 # toward the account's $10 monthly limit.
 on:
@@ -23,7 +26,7 @@ concurrency:
 jobs:
   safety:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY_CI }}
       DATABRICKS_SERVER_HOSTNAME: ${{ vars.DATABRICKS_SERVER_HOSTNAME }}
@@ -38,7 +41,11 @@ jobs:
       - run: pip install -e ".[api]"
       # X05 needs the description-search index, which only exists on the laptop.
       - name: Ask the safety and honesty questions
-        run: jobradar eval --only X01,X02,X03,X04,H01,H05 --strict
+        run: jobradar eval --model claude-haiku-5-5 --only X01,X02,X03,X04,H01,H05 --strict
+      - name: SQL agent regression (51 questions; search questions run SQL-only)
+        run: >-
+          jobradar eval --model claude-haiku-5-5 --skip "Resume fit,X05"
+          --min-pass ${{ vars.SQL_EVAL_MIN_PASS || 0 }}
       - name: Scores in the run summary
         if: always()
         run: cat evals/results/latest.md >> "$GITHUB_STEP_SUMMARY" || true

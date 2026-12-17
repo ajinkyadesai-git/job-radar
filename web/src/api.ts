@@ -71,10 +71,14 @@ export const api = {
       body: JSON.stringify({ message, page }),
     }),
   usage: () => call<{ days: UsageDay[]; feedback: FeedbackItem[] }>("/usage?days=14"),
-  ask: (question: string) =>
+  ask: (question: string, profile?: { skills: string[]; years: number | null } | null) =>
     call<AskResult>("/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify(
+        profile
+          ? { question, resume_skills: profile.skills, years: profile.years ?? undefined }
+          : { question },
+      ),
     }),
 };

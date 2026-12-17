@@ -36,8 +36,9 @@ read in your browser and never uploaded.
 - **Employers.** All 74 companies with their H-1B record: filings, approval rate, median filed
   wage, and whether they're H-1B dependent.
 - **Insights.** New jobs per day, the most-asked skills, pay by role family, and top sponsors.
-- **Ask.** Plain-English questions to a Claude assistant that answers from the data, with a
-  daily cap.
+- **Ask.** Plain-English questions, routed to one of two Claude agents: a data agent that
+  answers from the tables with read-only SQL, or a job-fit agent that checks one posting
+  against the skills from "Match my resume" and gives Apply, Maybe or Skip. Daily cap.
 
 | | |
 |---|---|
@@ -68,7 +69,7 @@ flowchart LR
     GLD[Gold marts<br/>dbt]
   end
   subgraph AWS["AWS (Terraform)"]
-    API[FastAPI on Lambda<br/>SQL guard, Claude agent]
+    API[FastAPI on Lambda<br/>router + SQL agent<br/>+ job-fit agent]
     CF[CloudFront<br/>+ React app in S3]
     WD[Watchdog<br/>+ SNS alerts]
   end
@@ -154,10 +155,49 @@ data changes daily.
 | **Total** | **56 of 57** | **40 of 40** |
 
 Haiku answered as accurately as Sonnet on the categories the public site needs, about 40%
-faster and 17 times cheaper, so the public Ask runs on Haiku. Safety and honesty evals run in
-CI on every PR that changes the assistant. Reports: [`evals/results/`](evals/results/).
+faster and 17 times cheaper, so the public Ask runs on Haiku. On every PR that changes the
+assistant, CI runs the safety and honesty questions and a regression on the 51 questions that
+can run without the laptop. Reports: [`evals/results/`](evals/results/).
+
+### Multi-agent Ask: router, data agent, job-fit agent
+
+```mermaid
+flowchart LR
+  Q[Question] --> R{Router<br/>rules, then one<br/>Haiku call}
+  R -->|market and data| SQL[Data agent<br/>read-only SQL, guard]
+  R -->|one posting| FIT[Job-fit agent]
+  R -->|too vague| C[One question back]
+  FIT --> F[Facts in code:<br/>skills, years, flags]
+  F --> J[One Haiku call:<br/>verdict and reason]
+  J --> H[Hard rules in code:<br/>blockers force Skip]
+```
+
+- **Router** ([`agent/router.py`](src/jobradar/agent/router.py)): a pasted posting or a posting
+  key is routed by rule, with no model call. Anything else gets one small Haiku call that must
+  fill a fixed form (a forced tool call): `data`, `fit` or `clarify`, plus the company and title
+  it names.
+- **Data agent**: the tool-use loop above, unchanged.
+- **Job-fit agent** ([`agent/fit_agent.py`](src/jobradar/agent/fit_agent.py)): code works out
+  the facts first (the posting via the SQL guard; skills matched and missing from the fixed skill
+  list; years and work-authorization flags from
+  [`posting_rules.py`](src/jobradar/posting_rules.py), shared with the just-posted alerts).
+  Then one Haiku call writes only the verdict, a one-line reason and keywords. Hard rules run
+  in code afterwards: a blocker forces Skip, a stretch caps the verdict at Maybe, and keywords
+  must be skills the posting asks for and the resume supports. It returns JSON: `match_score`,
+  `skills_matched`, `skills_missing`, `keywords_to_add`, `years_check`, `authorization_flags`,
+  `verdict` and `reason`.
+- **The resume stays private.** On the site, the browser sends only the skill names that
+  "Match my resume" found. On the laptop, `jobradar fit --variant data_engineer <posting>` reads
+  a git-ignored local file.
+- **Cost and logging**: every `/ask` logs the agent, tokens, cost and seconds, and returns
+  `agent` and `cost_usd`. It warns in the logs above $0.05 a question.
+- **Evals** ([`evals/agents/`](evals/agents/)): 30 routing questions, and 20 made-up postings
+  checked against a made-up profile. Targets: routing 95%+, verdict agreement 80%+, and 100%
+  on hard blockers. They run in CI on every PR (`jobradar eval-agents --strict`). Scores:
+  [`evals/results/agents-latest.md`](evals/results/agents-latest.md).
 
 ```bash
+jobradar eval-agents          # router and job-fit evals, about 2 cents
 jobradar eval --truth-only    # check every right-answer query; no API cost
 jobradar eval --only Safety   # one category or a list of IDs
 jobradar eval --regrade evals/results/<run>.jsonl   # re-grade saved answers for free

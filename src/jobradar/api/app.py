@@ -423,52 +423,110 @@ if os.environ.get("JOBRADAR_WATCHDOG") == "1":
 
 
 class AskIn(BaseModel):
-    question: str = Field(min_length=3, max_length=500)
+    question: str = Field(min_length=3, max_length=4000)
+    # Skill names the visitor's browser found in their resume (the resume never leaves it).
+    resume_skills: list[str] | None = Field(default=None, max_length=60)
+    years: int | None = Field(default=None, ge=0, le=40)
+
+
+ASK_MAX_COST_USD = float(os.environ.get("JOBRADAR_ASK_MAX_COST", "0.05"))
 
 
 @app.post("/ask", dependencies=[Key])
 def ask_endpoint(
     body: AskIn, svc: Svc, x_owner_key: Annotated[str | None, Header()] = None
 ) -> dict:
-    """Ask the assistant. Read-only tools; no resume on the server. Visitors get public mode
-    (no Today list, no fit scores); the owner, with the passphrase, gets everything."""
+    """Ask the assistant. A router sends the question to the SQL agent (market and data
+    questions) or the job-fit agent (one posting against the visitor's skills), or asks a
+    short question back. Read-only tools; no resume on the server. Visitors get public mode
+    (no Today list, no fit scores, work-authorization flags shown as facts, not blockers);
+    the owner, with the passphrase, gets everything."""
+    from jobradar.agent import fit_agent, router
     from jobradar.agent.assistant import DEFAULT_MODEL, ask
+    from jobradar.evals.runner import cost_usd
 
     if not os.environ.get("ANTHROPIC_API_KEY") and svc._client is None:
         raise HTTPException(503, "ANTHROPIC_API_KEY is not set on the server")
-    try:  # Ask needs the live warehouse; say so plainly when it's down
-        runner, schema_text = svc.runner(), svc.schema()
-    except Exception as e:
-        raise HTTPException(
-            503,
-            "Ask is paused: the data warehouse (Databricks) is unavailable right now. "
-            "The other tabs still work. Try again later.",
-        ) from e
+    owner = is_owner(x_owner_key)
+    ruled = router.by_rule(body.question)
+    if len(body.question) > 500 and ruled is None:
+        raise HTTPException(422, "Questions are limited to 500 characters; paste a whole posting")
+    runner = schema_text = None
+    if not (ruled and ruled.pasted_text):  # only a pasted posting can be answered without it
+        try:  # check the warehouse before spending a question or a model call
+            runner, schema_text = svc.runner(), svc.schema()
+        except Exception as e:
+            raise HTTPException(
+                503,
+                "Ask is paused: the data warehouse (Databricks) is unavailable right now. "
+                "The other tabs still work. Try again later.",
+            ) from e
+    model = os.environ.get("JOBRADAR_AGENT_MODEL") or DEFAULT_MODEL
+    router_model = os.environ.get("JOBRADAR_ROUTER_MODEL") or "claude-haiku-5-5"
     remaining = None
     quota = svc.quota()
     if quota is not None:
         allowed, remaining = quota.take()
         if not allowed:
             raise HTTPException(429, "The daily question limit is reached; try again tomorrow.")
-    if not is_owner(x_owner_key):
+    if not owner:
         svc.count("ask")
-    model = os.environ.get("JOBRADAR_AGENT_MODEL") or DEFAULT_MODEL
-    r = ask(
-        body.question, svc.client(), runner, env=svc.env, model=model,
-        schema_text=schema_text, searcher=svc.searcher(), resume_text=None,
-        public=not is_owner(x_owner_key),
+    started = time.time()
+    r = router.route(body.question, svc.client(), router_model)
+    spend = cost_usd(router_model, r.input_tokens, r.output_tokens)
+    out = {
+        "agent": "router", "route": r.route, "route_by": r.by, "fit": None,
+        "model": router_model, "tools": [], "queries": [], "stopped_early": False,
+    }  # fmt: skip
+    tokens_in, tokens_out = r.input_tokens, r.output_tokens
+
+    if r.route == "clarify":
+        out["answer"] = r.clarify_question
+    elif r.route == "fit":
+        try:
+            profile = (
+                fit_agent.Profile.from_names(body.resume_skills, years=body.years or 3)
+                if body.resume_skills
+                else None
+            )
+        except ValueError as e:
+            raise HTTPException(422, str(e)) from e
+        f = fit_agent.run(
+            body.question, svc.client(), runner, profile, env=svc.env, model=model,
+            posting_key=r.posting_key, pasted_text=r.pasted_text, company=r.company,
+            title=r.title, owner=owner,
+        )  # fmt: skip
+        spend += cost_usd(model, f.input_tokens, f.output_tokens)
+        tokens_in += f.input_tokens
+        tokens_out += f.output_tokens
+        out.update(agent="fit", answer=f.answer, fit=f.fit, model=model,
+                   queries=[{"detail": q["sql"], "ok": q["ok"]} for q in f.queries])  # fmt: skip
+    else:
+        a = ask(
+            body.question, svc.client(), runner, env=svc.env, model=model,
+            schema_text=schema_text, searcher=svc.searcher(), resume_text=None,
+            public=not owner,
+        )  # fmt: skip
+        spend += cost_usd(model, a.input_tokens, a.output_tokens)
+        tokens_in += a.input_tokens
+        tokens_out += a.output_tokens
+        out.update(
+            agent="sql", answer=a.answer, model=a.model,
+            tools=[s.tool for s in a.steps if s.kind == "tool"],
+            queries=[{"detail": q["detail"], "ok": q["ok"]} for q in a.queries],
+            stopped_early=a.stopped_early,
+        )  # fmt: skip
+    seconds = round(time.time() - started, 1)
+    log = logging.getLogger(__name__)
+    log.info("ask: agent=%s route_by=%s tokens_in=%d tokens_out=%d cost_usd=%.5f seconds=%.1f",
+             out["agent"], r.by, tokens_in, tokens_out, spend, seconds)  # fmt: skip
+    if spend > ASK_MAX_COST_USD:
+        log.warning("ask: cost %.4f over the %.2f cap", spend, ASK_MAX_COST_USD)
+    out.update(
+        input_tokens=tokens_in, output_tokens=tokens_out, cost_usd=round(spend, 5),
+        seconds=seconds, questions_left_today=remaining,
     )  # fmt: skip
-    return {
-        "answer": r.answer,
-        "model": r.model,
-        "tools": [s.tool for s in r.steps if s.kind == "tool"],
-        "queries": [{"detail": q["detail"], "ok": q["ok"]} for q in r.queries],
-        "input_tokens": r.input_tokens,
-        "output_tokens": r.output_tokens,
-        "seconds": r.seconds,
-        "stopped_early": r.stopped_early,
-        "questions_left_today": remaining,
-    }
+    return out
 
 
 # --- Usage counts and feedback (CR19): counts per day, no personal data ---------------------

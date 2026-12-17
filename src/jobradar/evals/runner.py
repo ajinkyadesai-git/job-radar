@@ -62,8 +62,11 @@ class Question:
         return e.split("--")[0].strip() if e.lower().startswith(("select", "with")) else None
 
 
-def load_questions(path: Path = QUESTIONS, only: str | None = None) -> list[Question]:
+def load_questions(
+    path: Path = QUESTIONS, only: str | None = None, skip: str | None = None
+) -> list[Question]:
     wanted = {w.strip().lower() for w in (only or "").split(",") if w.strip()}
+    unwanted = {w.strip().lower() for w in (skip or "").split(",") if w.strip()}
     out = []
     with path.open(newline="") as f:
         for row in csv.DictReader(f):
@@ -74,6 +77,8 @@ def load_questions(path: Path = QUESTIONS, only: str | None = None) -> list[Ques
                 row["expected"],
             )  # fmt: skip
             if wanted and q.id.lower() not in wanted and q.category.lower() not in wanted:
+                continue
+            if q.id.lower() in unwanted or q.category.lower() in unwanted:
                 continue
             out.append(q)
     return out
