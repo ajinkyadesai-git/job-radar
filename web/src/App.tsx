@@ -48,8 +48,8 @@ export default function App() {
           <h1>Job Radar</h1>
           <p>
             {owner
-              ? "New US jobs ranked by how well they fit my profile, with pay and hiring data from public wage filings."
-              : "Fresh US tech jobs, matched to your resume, with real hiring and pay data from public wage filings. See who is hiring, what they pay, and ask the data."}
+              ? "New US jobs, ranked by fit, with real pay data."
+              : "Fresh US tech jobs matched to your resume, with real pay data."}
           </p>
         </div>
         <nav aria-label="Sections">
@@ -76,12 +76,12 @@ export default function App() {
       </main>
       <footer className="footer">
         <p>
-          Data: public Greenhouse and Ashby job boards, refreshed daily, and Department of Labor
-          LCA disclosure files. Read-only. Built by Ajinkya Desai.{" "}
+          Data: public job boards (daily) and Department of Labor wage filings. Built by Ajinkya
+          Desai.{" "}
           <a href="https://github.com/ajinkyadesai-git/job-radar">Source on GitHub</a>
         </p>
         <p>
-          We count visits and which features are used, per day, with no personal data.{" "}
+          We count daily visits, nothing personal.{" "}
           <Feedback page={tab} />
           {owner && (
             <>

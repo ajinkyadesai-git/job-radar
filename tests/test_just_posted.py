@@ -56,7 +56,7 @@ def test_first_round_remembers_then_one_email_for_the_jobs_that_fit(tmp_path):
                         ("2", "Analytics Engineer", "New York, NY"),
                         ("3", "Account Executive", "New York, NY"),  # not a fit
                         ("4", "Staff Data Scientist", "San Francisco, CA")),  # not my level
-        "ramp": board(("9", "Integration Engineer", "Remote, US"),
+        "ramp": board(("9", "BI Engineer", "Remote, US"),
                       ("8", "Solutions Engineer", "Remote, US")),  # presales: not a fit
     }  # fmt: skip
     r = run(store, sns, later)
@@ -65,7 +65,7 @@ def test_first_round_remembers_then_one_email_for_the_jobs_that_fit(tmp_path):
     assert msg["Subject"] == "Job Radar: just posted at OpenAI, Ramp (2)"
     assert "Analytics Engineer at OpenAI" in msg["Message"] and "https://x/9" in msg["Message"]
     assert "Account Executive" not in msg["Message"] and "Staff Data" not in msg["Message"]
-    assert r["emailed"] == ["OpenAI: Analytics Engineer", "Ramp: Integration Engineer"]
+    assert r["emailed"] == ["OpenAI: Analytics Engineer", "Ramp: BI Engineer"]
 
     run(store, sns, later)  # nothing changed: quiet
     assert len(sns.sent) == 1
@@ -74,12 +74,12 @@ def test_first_round_remembers_then_one_email_for_the_jobs_that_fit(tmp_path):
 def test_a_failed_email_is_retried_next_round_not_lost(tmp_path):
     store = LocalStorage(tmp_path)
     run(store, FakeSNS(), {"openai": board(), "ramp": board()})
-    new = {"openai": board(("2", "AI Engineer", "Seattle, WA")), "ramp": board()}
+    new = {"openai": board(("2", "Data Analyst", "Seattle, WA")), "ramp": board()}
     with pytest.raises(RuntimeError):
         run(store, FakeSNS(fail=True), new)
     sns = FakeSNS()
     run(store, sns, new)  # state wasn't saved, so the job is still new
-    assert len(sns.sent) == 1 and "AI Engineer" in sns.sent[0]["Message"]
+    assert len(sns.sent) == 1 and "Data Analyst" in sns.sent[0]["Message"]
 
 
 def test_a_failing_board_is_skipped_and_never_reads_as_every_job_closed(tmp_path):
@@ -181,6 +181,6 @@ def test_the_lambda_uses_the_table_when_one_is_set(table, monkeypatch):
     boards = {"openai": board(("1", "Data Engineer", "SF, CA")), "ramp": board()}
     r = c.run_from_environment(None, sns, lambda co: boards[co.slug], [OPENAI, RAMP])
     assert r["first_check"] == ["openai", "ramp"]
-    boards["openai"] = board(("1", "Data Engineer", "SF, CA"), ("2", "AI Engineer", "Seattle, WA"))
+    boards["openai"] = board(("1", "Data Engineer", "SF, CA"), ("2", "Data Analyst", "Seattle, WA"))
     r = c.run_from_environment(None, sns, lambda co: boards[co.slug], [OPENAI, RAMP])
-    assert r["emailed"] == ["OpenAI: AI Engineer"] and len(sns.sent) == 1
+    assert r["emailed"] == ["OpenAI: Data Analyst"] and len(sns.sent) == 1

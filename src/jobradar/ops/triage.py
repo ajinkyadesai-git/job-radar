@@ -28,6 +28,7 @@ from jobradar.agent.job_tools import ResumeFitTool, SalaryTool
 from jobradar.agent.sql_guard import check
 from jobradar.agent.tools import UNTRUSTED_NOTE
 from jobradar.evals.runner import cost_usd
+from jobradar.posting_rules import focus_on, focus_sql
 
 DEFAULT_MODEL = os.environ.get("JOBRADAR_TRIAGE_MODEL", "claude-haiku-5-5")
 DEFAULT_UNTIL = "2026-12-31"  # last day it runs unless JOBRADAR_TRIAGE_UNTIL extends it
@@ -41,6 +42,7 @@ from mart_new_postings
 where reach in ('Within reach', 'Stretch', 'Not stated')
   and coalesce(role_family, 'Other') <> 'Other'
   and (fit_score >= {min_fit} or fit_score is null)
+  {focus}
   and first_seen = (select max(first_seen) from mart_new_postings)
 order by fit_score desc nulls last
 limit {limit}"""
@@ -219,9 +221,11 @@ def _plain(v):
 
 
 def candidates(runner, env: str, limit: int, min_fit: float = 0.5) -> list[dict]:
-    """The newest batch at my level in my target role families: fit score >= min_fit, or no
-    fit score yet (scores come from the laptop; see choose())."""
-    sql = CANDIDATES_SQL.format(limit=int(limit), min_fit=float(min_fit))
+    """The newest batch at my level in data engineering and analytics titles
+    (posting_rules.FOCUS_TITLE; JOBRADAR_FOCUS=wide: every target role family): fit score
+    >= min_fit, or no fit score yet (scores come from the laptop; see choose())."""
+    focus = f"and {focus_sql()}" if focus_on() else ""
+    sql = CANDIDATES_SQL.format(limit=int(limit), min_fit=float(min_fit), focus=focus)
     columns, rows = runner.run(check(sql, env=env).sql)
     return [{c: _plain(v) for c, v in zip(columns, r, strict=False)} for r in rows]
 
@@ -448,13 +452,17 @@ def _pay(s: dict | None) -> str:
     return f"{k(lo)}–{k(hi)}" if lo and hi and lo != hi else k(lo or hi)
 
 
+def _lane() -> str:
+    return "data engineering and analytics" if focus_on() else "target-role"
+
+
 def digest(run: TriageRun) -> str:
     lines = [
         f"# Job Radar: today's picks ({run.run_date})",
         "",
         f"{run.count('apply')} apply, {run.count('maybe')} maybe, {run.count('skip')} skip"
         + (f", {run.count('not triaged')} not triaged" if run.count("not triaged") else "")
-        + f" (from {run.candidates} new jobs at your level in your target roles).",
+        + f" (from {run.candidates} new {_lane()} jobs at your level).",
     ]
     if run.unscored:
         lines += [
@@ -468,8 +476,8 @@ def digest(run: TriageRun) -> str:
     if not run.jobs and not run.stopped_reason:
         lines += [
             "",
-            "No strong new matches today (target roles; fit 0.5 or more, or a 40% skill "
-            "match when not yet scored).",
+            f"No strong new {_lane()} matches today (fit 0.5 or more, or a 40% skill match "
+            "when not yet scored).",
         ]
     if run.stopped_reason:
         lines += ["", f"Note: stopped early, {run.stopped_reason}."]
