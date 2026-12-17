@@ -121,11 +121,19 @@ def test_a_stretch_caps_apply_at_maybe():
     assert enforce(f, "Apply", "Good", [])["verdict"] == "Maybe"
 
 
-def test_keywords_must_be_asked_and_supported():
+def test_skill_names_from_the_browser_get_no_keyword_advice():
+    # Only names arrive from the browser, so the agent can't tell what the resume spells
+    # out; suggesting "add Python" to someone whose resume says Python is noise (Dec 17).
     f = facts(row(description_text="Python, SQL, Spark, ETL pipelines."), ME, owner=True)
     out = enforce(f, "Apply", "ok", ["Spark", "Kubernetes", "Python"])
-    assert "Kubernetes" not in out["keywords_to_add"]
-    assert set(out["keywords_to_add"]) <= {"Python", "SQL", "Spark", "ETL/ELT"}
+    assert out["keywords_to_add"] == []
+
+
+def test_the_answer_is_short_and_says_years_plainly():
+    f = facts(row(years_required=1.0), ME, owner=True)
+    text = fit_agent.summary(enforce(f, "Apply", "Core skills match.", []))
+    assert "asks 1+, you have 3" in text and "1.0" not in text
+    assert "Spell out" not in text and len(text) < 400
 
 
 def test_with_a_resume_only_implied_skills_are_suggested():

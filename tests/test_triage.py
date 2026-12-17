@@ -259,7 +259,10 @@ def test_only_strong_jobs_in_target_roles_are_considered():
 
 def test_a_quiet_day_says_so_and_sends_no_email(tmp_path):
     run = run_triage(Runner(n=0), Client(reply()), SKILLS_TEXT, limits=FAST, today=DAY)
-    assert run.jobs == [] and "No strong new matches today" in digest(run)
+    assert (
+        run.jobs == []
+        and "No strong new data engineering and analytics matches today" in digest(run)
+    )
     sent = []
     publish(run, tmp_path, sns=NS(publish=lambda **kw: sent.append(kw)), topic_arn="arn:t")
     assert sent == []
@@ -308,3 +311,20 @@ def test_the_same_job_posted_twice_is_triaged_once():
     runner.run = same_title
     run = run_triage(runner, Client(reply()), SKILLS_TEXT, limits=FAST, today=DAY)
     assert [j.posting_key for j in run.jobs] == ["ashby:0"]
+
+
+def test_the_candidates_are_data_engineering_and_analytics_titles(monkeypatch):
+    from jobradar.ops import triage
+
+    class R:
+        def run(self, sql):
+            self.sql = sql
+            return [], []
+
+    r = R()
+    monkeypatch.delenv("JOBRADAR_FOCUS", raising=False)
+    triage.candidates(r, "prod", 10)
+    assert "%data engineer%" in r.sql.lower() and "%analytics engineer%" in r.sql.lower()
+    monkeypatch.setenv("JOBRADAR_FOCUS", "wide")
+    triage.candidates(r, "prod", 10)
+    assert "%data engineer%" not in r.sql.lower()

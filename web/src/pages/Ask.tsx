@@ -6,9 +6,9 @@ import { loadProfile } from "../profile";
 import type { AskResult } from "../types";
 
 const AGENT_NAMES: Record<AskResult["agent"], string> = {
-  sql: "the data agent (read-only SQL)",
+  sql: "the data agent",
   fit: "the job-fit agent",
-  router: "the router, which needs one more detail",
+  router: "the router",
 };
 
 const EXAMPLES = [
@@ -49,11 +49,7 @@ export default function Ask() {
     <section aria-labelledby="ask-title">
       <h2 id="ask-title" className="lede">Ask the data a question.</h2>
       <p className="sub">
-        A router sends each question to one of two Claude agents: a data agent that answers from
-        the same tables with read-only SQL checked before it runs, or a job-fit agent that checks
-        one posting against the skills from "Match my resume" (your resume stays in your
-        browser). They can look things up but can't change anything. Limited to 30 questions a
-        day.
+        Ask about the job market, or whether one job fits you. Read-only, 30 questions a day.
       </p>
 
       <form
@@ -102,7 +98,7 @@ export default function Ask() {
       </div>
 
       <div aria-live="polite">
-        {busy && <p className="status">Looking it up: routing the question to the right agent.</p>}
+        {busy && <p className="status">Looking it up…</p>}
         {error && (
           <p className="status status-error" role="alert">
             {error}
@@ -111,6 +107,12 @@ export default function Ask() {
         {result && (
           <article className="answer">
             <p className="answer-q">{asked}</p>
+            {result.fit && (
+              <p className={`verdict verdict-${result.fit.verdict.toLowerCase()}`}>
+                {result.fit.verdict}
+                {result.fit.match_score !== null && ` · ${result.fit.match_score}% skill match`}
+              </p>
+            )}
             <Markdown
               remarkPlugins={[remarkGfm]}
               components={{
@@ -123,14 +125,8 @@ export default function Ask() {
             >
               {result.answer}
             </Markdown>
-            {result.fit && (
-              <p className={`verdict verdict-${result.fit.verdict.toLowerCase()}`}>
-                {result.fit.verdict}
-                {result.fit.match_score !== null && ` · ${result.fit.match_score}% skill match`}
-              </p>
-            )}
             <p className="answer-meta">
-              Answered by {AGENT_NAMES[result.agent] ?? "the assistant"} ({result.model}) in{" "}
+              Answered by {AGENT_NAMES[result.agent] ?? "the assistant"} in{" "}
               {result.seconds.toFixed(1)} s
               {result.tools.length ? `, using ${[...new Set(result.tools)].join(" and ")}` : ""}.
               {result.questions_left_today !== null &&

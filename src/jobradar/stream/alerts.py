@@ -83,6 +83,8 @@ def in_target_city(where: str) -> bool:
 from jobradar.posting_rules import (  # noqa: E402  (shared with the job-fit agent)
     MAX_YEARS,
     NO_SPONSOR,
+    focus_on,
+    in_focus,
     posting_says_skip,
     years_asked,
 )
@@ -91,11 +93,16 @@ __all__ = ["MAX_YEARS", "NO_SPONSOR", "posting_says_skip", "years_asked"]
 
 
 def worth_alerting(e: PostingEvent) -> bool:
+    """Data engineering and analytics titles (posting_rules.FOCUS_TITLE), US, at my level.
+    JOBRADAR_FOCUS=wide brings back the Dec 11 lanes (data, AI, integration, FDE,
+    and software in the target cities)."""
     title, where = e.title or "", e.location or ""
     if e.event != POSTED or NOT_MY_LEVEL.search(title) or NOT_MY_ROLE.search(title):
         return False
     if where and (NOT_US.search(where) or not (US.search(where) or in_target_city(where))):
         return False
+    if focus_on():
+        return in_focus(title)
     if DATA_AI.search(title):
         return True
     return bool(SOFTWARE.search(title)) and (not where or in_target_city(where))

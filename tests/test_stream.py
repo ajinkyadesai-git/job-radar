@@ -95,7 +95,8 @@ def event(title, location="San Francisco, CA", kind=POSTED, key="ashby:1"):
                         "https://x/1", "2026-12-08T14:30:00+00:00")  # fmt: skip
 
 
-def test_the_alert_filter():
+def test_the_alert_filter(monkeypatch):
+    monkeypatch.setenv("JOBRADAR_FOCUS", "wide")  # the Dec 11 lanes
     assert worth_alerting(event("Data Engineer"))
     assert worth_alerting(event("Forward Deployed Engineer", "Remote - US"))
     assert not worth_alerting(event("Staff Data Engineer"))  # not my level
@@ -111,7 +112,8 @@ def test_the_alert_filter():
     assert not worth_alerting(event("Data Engineer", kind=CLOSED))  # only new jobs
 
 
-def test_the_alert_filter_matches_the_target_list():
+def test_the_alert_filter_matches_the_target_list(monkeypatch):
+    monkeypatch.setenv("JOBRADAR_FOCUS", "wide")  # the Dec 11 lanes
     # Dec 9-11 alerts that did not fit: presales, data centers, PhD programs
     assert not worth_alerting(event("Specialist Solutions Architect, Crypto & Stablecoin", "US-NY"))
     assert not worth_alerting(event("Solutions Architect", "Austin"))
@@ -270,7 +272,8 @@ def test_the_posting_text_rules_out_what_the_title_hides():
     assert posting_says_skip(None, "Remote - US") is None  # no text, no verdict
 
 
-def test_the_email_drops_jobs_whose_posting_rules_them_out():
+def test_the_email_drops_jobs_whose_posting_rules_them_out(monkeypatch):
+    monkeypatch.setenv("JOBRADAR_FOCUS", "wide")  # software titles are wide-only
     from jobradar.stream.cloud import EmailSink
 
     class SNS:
@@ -318,3 +321,13 @@ def _ev(posting_id, title, location):
         url=f"https://x/{posting_id}",
         observed_at="2026-12-12T15:50:00Z",
     )
+
+
+def test_alerts_focus_on_data_engineering_and_analytics_by_default(monkeypatch):
+    monkeypatch.delenv("JOBRADAR_FOCUS", raising=False)
+    for title in ("Data Engineer II", "Analytics Engineer", "BI Developer", "Data Analyst",
+                  "Business Intelligence Engineer", "Data Platform Engineer"):  # fmt: skip
+        assert worth_alerting(event(title, "Remote - US")), title
+    for title in ("Software Engineer", "AI Engineer", "Forward Deployed Engineer",
+                  "Integration Engineer", "Data Scientist", "Senior Data Engineer"):  # fmt: skip
+        assert not worth_alerting(event(title, "San Francisco, CA")), title

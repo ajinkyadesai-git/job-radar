@@ -44,8 +44,7 @@ function Visitor({ onMatches }: { onMatches: (jobs: MatchJob[] | null) => void }
         Find fresh tech jobs that match your resume.
       </h2>
       <p className="sub">
-        Jobs from the last two weeks, open in the US, from employers with public wage filings.
-        Ranked by the share of each job's skills you have.
+        US jobs from the last two weeks, ranked by how many of their skills you have.
       </p>
       <ResumeMatch onResults={onMatches} startOpen />
     </section>
@@ -86,8 +85,7 @@ function MyList({
           : "New jobs from employers with public wage filings, best fit first."}
       </h2>
       <p className="sub">
-        At my level: up to 5 years of experience asked. Fit comes from a model trained on 200 jobs
-        I labeled; reach compares the years a posting asks for with my 3.
+        Up to 5 years asked. Fit comes from a model trained on 200 jobs I labeled.
       </p>
 
       <ResumeMatch onResults={onMatches} />

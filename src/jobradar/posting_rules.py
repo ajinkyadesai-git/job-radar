@@ -81,3 +81,34 @@ def posting_says_skip(text: str | None, location: str | None) -> str | None:
     if remote_excludes_california(text, location):
         return "remote but not hiring in California"
     return None
+
+
+# The job-search focus (Dec 17): data engineering and analytics roles. The just-posted alerts
+# and the daily triage email both use this list, so the two emails agree. Plain phrases, so
+# the same list works as a regular expression (alerts) and as SQL LIKE patterns (triage).
+FOCUS_TITLE_PHRASES = (
+    "data engineer", "analytics engineer", "data analyst", "analytics analyst",
+    "product analyst", "business intelligence", "bi engineer", "bi developer", "bi analyst",
+    "data platform", "data warehouse", "data infrastructure", "etl developer",
+    "analytics developer", "reporting analyst", "data modeler", "dbt developer",
+)  # fmt: skip
+FOCUS_TITLE = re.compile(
+    "(?i)" + "|".join(r"\b" + re.escape(p).replace(r"\ ", r"\s+") for p in FOCUS_TITLE_PHRASES)
+)
+
+
+def focus_on() -> bool:
+    """JOBRADAR_FOCUS=wide switches the focus off (the earlier, wider lanes)."""
+    import os
+
+    return os.environ.get("JOBRADAR_FOCUS", "data") != "wide"
+
+
+def in_focus(title: str | None) -> bool:
+    """True for data engineering and analytics titles ("Data Engineer II", "BI Developer")."""
+    return bool(FOCUS_TITLE.search(title or ""))
+
+
+def focus_sql(column: str = "title") -> str:
+    """The same list as a SQL filter: lower(title) like '%data engineer%' or ..."""
+    return "(" + " or ".join(f"lower({column}) like '%{p}%'" for p in FOCUS_TITLE_PHRASES) + ")"

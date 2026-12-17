@@ -101,8 +101,7 @@ export function ResumeMatch({
     return (
       <div className="match-invite">
         <p>
-          Looking for yourself? Upload your resume to rank the last two weeks of jobs
-          by your skills.
+          Upload your resume to rank recent jobs by your skills.
         </p>
         <button type="button" onClick={() => setOpen(true)}>
           Match my resume
@@ -117,8 +116,7 @@ export function ResumeMatch({
     <div className="match-panel" aria-labelledby="match-title">
       <h3 id="match-title">Match my resume</h3>
       <p className="privacy">
-        Your resume is read in this browser and never uploaded. Only the skill names below and your
-        years of experience are sent, and nothing is stored.
+        Your resume stays in this browser. Only the skill names and your years are sent.
       </p>
 
       <div className="match-inputs">
@@ -240,8 +238,7 @@ export function MatchList({
         </button>
       </div>
       <p className="sub">
-        Ranked by how many of each job's listed skills you have, favoring jobs that list more of
-        them. Titles above your level (Senior under 4 years, Staff and up under 8) are left out.
+        Ranked by the skills you have. Titles above your level are hidden.
       </p>
       <ol className="jobs">
         {jobs.map((j) => (

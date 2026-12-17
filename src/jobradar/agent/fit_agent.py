@@ -198,10 +198,10 @@ def facts(posting: dict, profile: Profile, owner: bool) -> dict:
         caps.append(f"asks {years:g}+ years (a stretch)")
     if senior_role(text):
         caps.append("written for a senior role")
-    supported = set(matched)
-    if profile.explicit is not None:  # prefer skills the resume only implies
-        implied_only = supported - profile.explicit
-        supported = implied_only or set()
+    # Keywords to add: skills the posting asks for that the resume implies but never names
+    # (Databricks implies Spark). Only known when the resume text was read (the laptop);
+    # from the browser we get skill names only, so there is nothing honest to suggest.
+    supported = set(matched) - profile.explicit if profile.explicit is not None else set()
     fit_score = posting.get("fit_score")
     model_score = round(100 * float(fit_score)) if owner and fit_score is not None else None
     return {
@@ -293,23 +293,24 @@ def judge(f: dict, excerpt: str, client, model: str) -> tuple[dict, int, int]:
 
 
 def summary(fit: dict) -> str:
+    """A short answer; the verdict itself is shown as a badge by the web app."""
     p = fit["posting"]
-    name = " at ".join(x for x in (p.get("title"), p.get("company")) if x) or "this posting"
-    lines = [f"**{fit['verdict']}**: {name}. {fit['reason']}"]
-    if fit["match_score"] is not None:
-        lines.append(
-            f"Skill match {fit['match_score']}%: has {', '.join(fit['skills_matched']) or 'none'}"
-            f"; not found: {', '.join(fit['skills_missing'][:8]) or 'none'}."
-        )
+    name = " at ".join(x for x in (p.get("title"), p.get("company")) if x) or "This posting"
+    lines = [f"**{name}.** {fit['reason']}"]
+    matched, missing = fit["skills_matched"], fit["skills_missing"]
+    if matched or missing:
+        line = f"Skills: you have {len(matched)} of {len(matched) + len(missing)}"
+        line += f". Missing: {', '.join(missing[:6])}." if missing else "."
+        lines.append(line)
     y = fit["years_check"]
-    lines.append(f"Years: asks {y['asked'] if y['asked'] is not None else 'not stated'}, "
-                 f"you have {y['yours']} ({y['status']}).")  # fmt: skip
+    asked = f"{y['asked']:g}+" if y["asked"] is not None else "not stated"
+    lines.append(f"Years: asks {asked}, you have {y['yours']}.")
     if fit["authorization_flags"]:
-        lines.append("The posting lists a work-authorization or clearance requirement.")
+        lines.append("Note: the posting lists a work-authorization or clearance requirement.")
     if fit["keywords_to_add"]:
-        lines.append("Say plainly on the resume: " + ", ".join(fit["keywords_to_add"]) + ".")
+        lines.append("Spell out on your resume: " + ", ".join(fit["keywords_to_add"]) + ".")
     if p.get("url"):
-        lines.append(p["url"])
+        lines.append(f"[Open the posting]({p['url']})")
     return "\n\n".join(lines)
 
 

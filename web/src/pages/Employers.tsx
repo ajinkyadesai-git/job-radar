@@ -34,8 +34,8 @@ export default function Employers() {
           : "Companies tracked, chosen from Department of Labor filings."}
       </h2>
       <p className="sub">
-        Filings are public Department of Labor wage filings (Labor Condition Applications) from the last year. The filed wage is what the
-        company put on the form, which is a floor, not a salary range.
+        Public Labor Department filings from the last year. The filed wage is a floor, not a
+        salary range.
       </p>
       <Status loading={loading} error={error} what="employers" />
       <AsOf date={data?.as_of} builtAt={data?.built_at} />
