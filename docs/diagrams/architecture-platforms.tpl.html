@@ -1,0 +1,163 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1720px;height:1010px;position:relative;background:#fff;font-family:"Helvetica Neue",Arial,sans-serif;color:#1d2433}
+h1{position:absolute;left:0;right:0;top:18px;text-align:center;font-size:30px}
+.sub{position:absolute;left:0;right:0;top:58px;text-align:center;color:#5b6472;font-size:15px}
+.plat{position:absolute;border:2px dashed;border-radius:14px}
+.plat .pt{position:absolute;top:-13px;left:14px;background:#fff;padding:0 8px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px}
+.plat .pt svg{width:18px;height:18px}
+.aws{border-color:#e07b16;background:#fff8f0}.aws .pt{color:#b85f0a}
+.dbx{border-color:#d13b2f;background:#fdf1ef}.dbx .pt{color:#b52e23}
+.gh{border-color:#5b6472;background:#f4f5f7}.gh .pt{color:#3b4350}
+.cl{border-color:#b8742f;background:#fbf4ea}.cl .pt{color:#8f5520}
+.lap{border-color:#7a4fd0;background:#f4effc}.lap .pt{color:#5d36b0}
+.src{border-color:#9aa1ab;background:#f7f7f8}.src .pt{color:#4a525e}
+.usr{border-color:#2f6fd1;background:#eff4fd}.usr .pt{color:#2357a8}
+.layer{position:absolute;border:1.5px solid;border-radius:10px}
+.layer .lt{text-align:center;font-weight:700;font-size:13px;padding-top:5px}
+.layer .lt small{display:block;font-weight:400;font-size:11px;color:#5b6472}
+.bz{border-color:#e3a15d;background:#fdeedd}.sv{border-color:#9db4d6;background:#e9eef6}.gd{border-color:#d8b347;background:#fdf3d4}
+.n{position:absolute;display:flex;align-items:center;gap:7px;background:#fff;border:1px solid #cfd4db;border-radius:8px;padding:6px 8px;font-size:11.5px;line-height:1.22;z-index:2}
+.n b{display:block;font-size:12.5px}
+.i{flex:none;width:32px;height:32px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#fff}
+.i svg{width:20px;height:20px}
+.c-aws{background:#e07b16}.c-st{background:#3f8f3a}.c-dbx{background:#d13b2f}.c-db{background:#2f6fd1}.c-gh{background:#3b4350}.c-cl{background:#b8742f}.c-lap{background:#7a4fd0}.c-src{background:#6b7380}.c-red{background:#c7254e}.c-tea{background:#11847a}.c-usr{background:#2f6fd1}
+svg#wires{position:absolute;left:0;top:0;z-index:1;overflow:visible}
+.wl{position:absolute;z-index:3;background:#fff;color:#4a525e;font-size:10.5px;padding:0 3px;border-radius:3px;white-space:nowrap;transform:translate(-50%,-50%)}
+.legend{position:absolute;left:20px;right:20px;bottom:14px;display:flex;gap:28px;justify-content:center;font-size:12px;color:#4a525e;align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.step{position:absolute;z-index:2;background:#fff;border:1px solid #c9ced6;border-radius:8px;padding:5px 8px;font-size:11.5px;text-align:center;line-height:1.2}
+</style></head><body>
+<h1>Job Radar: how the data flows</h1>
+<div class="sub">Each dashed box is a platform. Solid arrows carry data; dotted arrows start or schedule work. Live, Dec 2026.</div>
+
+<!-- GitHub -->
+<div class="plat gh" style="left:280px;top:100px;width:1160px;height:96px"><div class="pt">{{git-branch}} GitHub Actions: daily run, started by EventBridge at 6:17 am (retries 7:17, 8:17)</div></div>
+<div class="step" id="g1" style="left:300px;top:128px;width:110px">Gate<br>already ran today?</div>
+<div class="step" id="g2" style="left:440px;top:128px;width:110px">Ingest<br>Python, to S3</div>
+<div class="step" id="g3" style="left:580px;top:128px;width:130px">Databricks job<br>bronze, silver</div>
+<div class="step" id="g4" style="left:740px;top:128px;width:120px">dbt build<br>gold + 53 tests</div>
+<div class="step" id="g5" style="left:890px;top:128px;width:130px">Fit score<br>+ drift check</div>
+<div class="step" id="g6" style="left:1050px;top:128px;width:120px">Export<br>daily snapshot</div>
+<div class="step" id="g7" style="left:1200px;top:128px;width:110px">Triage<br>picks email</div>
+<div class="step" id="g8" style="left:1330px;top:128px;width:95px;color:#5b6472">Also an<br>Airflow 3 DAG</div>
+
+<!-- Sources -->
+<div class="plat src" style="left:20px;top:250px;width:210px;height:330px"><div class="pt">{{world}} Public sources</div></div>
+<div class="n" id="jobs" style="left:34px;top:280px;width:182px"><div class="i c-src">{{world-www}}</div><div><b>Job board APIs</b>Greenhouse + Ashby, 74 companies, ~15,000 jobs</div></div>
+<div class="n" id="dol" style="left:34px;top:380px;width:182px"><div class="i c-src">{{file-text}}</div><div><b>Wage filings</b>Labor Dept. LCA files, ~554,000 cases</div></div>
+
+<!-- AWS storage -->
+<div class="plat aws" style="left:270px;top:250px;width:200px;height:330px"><div class="pt">{{cloud}} AWS: storage</div></div>
+<div class="n" id="s3raw" style="left:284px;top:290px;width:172px"><div class="i c-st">{{bucket}}</div><div><b>S3 raw zone</b>JSON as received, by load date</div></div>
+<div class="n" id="s3model" style="left:284px;top:480px;width:172px"><div class="i c-st">{{bucket}}</div><div><b>S3 model file</b>Published fit model (champion)</div></div>
+
+<!-- Databricks -->
+<div class="plat dbx" style="left:510px;top:240px;width:560px;height:350px"><div class="pt">{{stack-2}} Databricks (lakehouse)</div></div>
+<div class="layer bz" style="left:524px;top:262px;width:166px;height:250px"><div class="lt">Bronze<small>raw tables</small></div></div>
+<div class="layer sv" style="left:702px;top:262px;width:166px;height:250px"><div class="lt">Silver<small>cleaned</small></div></div>
+<div class="layer gd" style="left:880px;top:262px;width:176px;height:250px"><div class="lt">Gold<small>business tables (dbt)</small></div></div>
+<div class="n" id="al" style="left:534px;top:310px;width:146px"><div class="i c-dbx">{{bolt}}</div><div><b>Auto Loader</b>Only new files</div></div>
+<div class="n" id="bronze" style="left:534px;top:400px;width:146px"><div class="i c-db">{{database}}</div><div><b>Delta bronze</b>One row per file</div></div>
+<div class="n" id="merge" style="left:712px;top:310px;width:146px"><div class="i c-dbx">{{arrow-merge}}</div><div><b>PySpark MERGE</b>New, open, closed</div></div>
+<div class="n" id="silver" style="left:712px;top:400px;width:146px"><div class="i c-db">{{database}}</div><div><b>Delta silver</b>Postings, filings, skills</div></div>
+<div class="n" id="gold" style="left:890px;top:310px;width:156px"><div class="i c-db">{{table}}</div><div><b>dbt models</b>fct_postings, dim_employer, mart_today</div></div>
+<div class="n" id="tests" style="left:890px;top:410px;width:156px"><div class="i c-tea">{{checklist}}</div><div><b>Quality gate</b>53 dbt tests, drift check</div></div>
+<div class="n" id="wh" style="left:640px;top:530px;width:300px"><div class="i c-dbx">{{server}}</div><div><b>SQL warehouse</b>Everything reads gold through here</div></div>
+
+<!-- AWS serving -->
+<div class="plat aws" style="left:1110px;top:240px;width:350px;height:350px"><div class="pt">{{cloud}} AWS: serving (same account)</div></div>
+<div class="n" id="snap" style="left:1126px;top:280px;width:318px"><div class="i c-st">{{bucket}}</div><div><b>S3 daily snapshot</b>The site keeps working if Databricks is down</div></div>
+<div class="n" id="api" style="left:1126px;top:420px;width:150px"><div class="i c-aws">{{lambda}}</div><div><b>FastAPI on Lambda</b>API key, daily limit</div></div>
+<div class="n" id="cf" style="left:1294px;top:420px;width:150px"><div class="i c-aws">{{world-www}}</div><div><b>CloudFront</b>React site</div></div>
+
+<!-- People -->
+<div class="plat usr" style="left:1500px;top:240px;width:200px;height:720px"><div class="pt">{{users}} People</div></div>
+<div class="n" id="web" style="left:1512px;top:420px;width:176px"><div class="i c-usr">{{browser}}</div><div><b>Visitors and me</b>Browser; resume stays there</div></div>
+<div class="n" id="inbox" style="left:1512px;top:880px;width:176px"><div class="i c-usr">{{mail}}</div><div><b>My inbox</b>Picks, just posted, alerts</div></div>
+
+<!-- Laptop -->
+<div class="plat lap" style="left:20px;top:660px;width:450px;height:300px"><div class="pt">{{device-laptop}} My laptop</div></div>
+<div class="n" id="labels" style="left:34px;top:700px;width:200px"><div class="i c-lap">{{tags}}</div><div><b>200 labels + training</b>scikit-learn fit model</div></div>
+<div class="n" id="mlflow" style="left:254px;top:700px;width:200px"><div class="i c-lap">{{box}}</div><div><b>MLflow registry</b>Champion gets published</div></div>
+<div class="n" id="kafka" style="left:34px;top:800px;width:200px"><div class="i c-lap">{{arrows-shuffle}}</div><div><b>Kafka (Redpanda)</b>Posted and closed events</div></div>
+<div class="n" id="sss" style="left:254px;top:800px;width:200px"><div class="i c-dbx">{{bolt}}</div><div><b>Spark streaming</b>Events into Delta</div></div>
+<div class="n" id="mcp" style="left:34px;top:890px;width:420px"><div class="i c-lap">{{plug}}</div><div><b>MCP server</b>Same read-only tools for Claude Desktop and Cursor</div></div>
+
+<!-- AWS ops -->
+<div class="plat aws" style="left:500px;top:660px;width:600px;height:300px"><div class="pt">{{cloud}} AWS: schedules, alerts, security (same account)</div></div>
+<div class="n" id="eb" style="left:514px;top:700px;width:180px"><div class="i c-red">{{clock}}</div><div><b>EventBridge</b>6:17 daily kick; every 15 min</div></div>
+<div class="n" id="wd" style="left:714px;top:700px;width:180px"><div class="i c-aws">{{lambda}}</div><div><b>Watchdog Lambda</b>Polls 20 boards; checks the run</div></div>
+<div class="n" id="ddb" style="left:714px;top:790px;width:180px"><div class="i c-db">{{database}}</div><div><b>DynamoDB</b>Last state per company</div></div>
+<div class="n" id="sns" style="left:914px;top:790px;width:172px"><div class="i c-red">{{mail}}</div><div><b>SNS</b>All emails</div></div>
+<div class="n" id="cw" style="left:514px;top:790px;width:180px"><div class="i c-red">{{activity}}</div><div><b>CloudWatch</b>Logs and alarms</div></div>
+<div class="n" id="iam" style="left:514px;top:880px;width:180px"><div class="i c-red">{{shield-lock}}</div><div><b>IAM + OIDC, SSM</b>No stored keys</div></div>
+<div class="n" id="tf" style="left:714px;top:880px;width:180px"><div class="i c-lap">{{box}}</div><div><b>Terraform</b>All of AWS as code</div></div>
+
+<!-- Claude -->
+<div class="plat cl" style="left:1130px;top:660px;width:340px;height:200px"><div class="pt">{{robot}} Anthropic API: Claude Haiku</div></div>
+<div class="n" id="router" style="left:1142px;top:700px;width:150px"><div class="i c-cl">{{route}}</div><div><b>Router</b>Picks an agent</div></div>
+<div class="n" id="sqla" style="left:1306px;top:700px;width:152px"><div class="i c-cl">{{message-question}}</div><div><b>Data agent</b>Read-only SQL</div></div>
+<div class="n" id="fita" style="left:1142px;top:790px;width:150px"><div class="i c-cl">{{chart-line}}</div><div><b>Job-fit agent</b>Apply, Maybe, Skip</div></div>
+<div class="n" id="tri" style="left:1306px;top:790px;width:152px"><div class="i c-cl">{{filter}}</div><div><b>Triage</b>Daily picks by SNS, $0.05 cap</div></div>
+
+<svg id="wires" width="1720" height="1010"><defs>
+<marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#5b6472"/></marker>
+<marker id="ad" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#9aa1ab"/></marker></defs></svg>
+
+<div class="legend">
+ <span>ECR holds the Docker image.</span>
+ <span><svg width="44" height="10"><line x1="0" y1="5" x2="36" y2="5" stroke="#5b6472" stroke-width="2" marker-end="url(#a)"/></svg>data</span>
+ <span><svg width="44" height="10"><line x1="0" y1="5" x2="36" y2="5" stroke="#9aa1ab" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#ad)"/></svg>starts or schedules work</span>
+ <span>Every merge deploys the image to Lambda, with a health check and automatic rollback. The same image runs on Kubernetes (kind) in CI.</span>
+</div>
+
+<script>
+// [from, to, kind, label, fromSide, toSide]
+const W=[
+ ['jobs','s3raw','d','ingest','r','l'],
+ ['dol','s3raw','d','upload','r','l'],
+ ['s3raw','al','d','','r','l'],
+ ['al','bronze','d','','b','t'],
+ ['bronze','merge','d','','r','l'],
+ ['merge','silver','d','','b','t'],
+ ['silver','gold','d','','r','l'],
+ ['gold','tests','d','','b','t'],
+ ['gold','snap','d','export','r','l'],
+ ['snap','api','d','','b','t'],
+ ['api','cf','d','','r','l'],
+ ['cf','web','d','','r','l'],
+ ['s3model','tests','d','fit score','r','b'],
+ ['mlflow','s3model','c','publish','t','b'],
+ ['labels','mlflow','d','','r','l'],
+ ['kafka','sss','d','','r','l'],
+ ['api','router','d','Ask','b','t'],
+ ['router','sqla','d','','r','l'],
+ ['router','fita','d','','b','t'],
+ ['sqla','wh','d','SQL','t','r'],
+  ['sns','inbox','d','emails','b','l'],
+ ['eb','wd','c','','r','l'],
+ ['wd','ddb','d','','b','t'],
+ ['wd','sns','d','just posted','r','t'],
+ ['g3','al','c','','b','t'],
+ ['g4','gold','c','','b','t'],
+];
+const svg=document.getElementById('wires');
+function pt(el,side){const r=el.getBoundingClientRect();return {l:[r.left,r.top+r.height/2],r:[r.right,r.top+r.height/2],t:[r.left+r.width/2,r.top],b:[r.left+r.width/2,r.bottom]}[side]}
+for(const [f,t,k,lab,fs,ts] of W){
+ const a=pt(document.getElementById(f),fs), b=pt(document.getElementById(t),ts);
+ let d, mid;
+ const hf=(fs==='l'||fs==='r'), ht=(ts==='l'||ts==='r');
+ if(hf&&ht){const mx=(a[0]+b[0])/2; d=`M${a[0]},${a[1]} H${mx} V${b[1]} H${b[0]}`; mid=[mx,(a[1]+b[1])/2];}
+ else if(!hf&&!ht){const my=(a[1]+b[1])/2; d=`M${a[0]},${a[1]} V${my} H${b[0]} V${b[1]}`; mid=[(a[0]+b[0])/2,my];}
+ else if(hf&&!ht){d=`M${a[0]},${a[1]} H${b[0]} V${b[1]}`; mid=[(a[0]+b[0])/2,a[1]];}
+ else {d=`M${a[0]},${a[1]} V${b[1]} H${b[0]}`; mid=[a[0],(a[1]+b[1])/2];}
+ const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+ p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke-width','1.8');
+ if(k==='c'){p.setAttribute('stroke','#9aa1ab');p.setAttribute('stroke-dasharray','5 4');p.setAttribute('marker-end','url(#ad)');}
+ else{p.setAttribute('stroke','#5b6472');p.setAttribute('marker-end','url(#a)');}
+ svg.appendChild(p);
+ if(lab){const s=document.createElement('div');s.className='wl';s.textContent=lab;s.style.left=mid[0]+'px';s.style.top=mid[1]+'px';document.body.appendChild(s);}
+}
+</script>
+</body></html>

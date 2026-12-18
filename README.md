@@ -51,6 +51,10 @@ I should apply to, and the tools also work inside Claude Desktop through MCP.
 
 ## Architecture
 
+![Job Radar pipeline: sources, bronze, silver, quality gate, gold, serving and AI, with the real-time and daily-run strips](docs/images/architecture-layers.png)
+
+The picture is drawn from [docs/diagrams/architecture-layers.html](docs/diagrams/architecture-layers.html). The same system as a Mermaid diagram:
+
 ```mermaid
 flowchart LR
   subgraph Sources
