@@ -23,8 +23,8 @@ read in your browser and never uploaded.
 |---|---|
 | Open jobs tracked daily | about 15,000 from 74 companies (Greenhouse and Ashby public boards) |
 | DOL filings linked | 554,190 cases; 96% of open jobs matched to their employer's filings |
-| Data tests | 64 dbt models and tests on every build; a failing test blocks the merge |
-| AI evals | 56 of 57 on Sonnet; Haiku 40 of 40 on the categories the public site uses; 100% safety and honesty |
+| Data tests | 9 dbt models gated by 53 data tests and a freshness check on every build; a failing test blocks the merge |
+| AI evals | SQL agent 55 of 57 (current baseline); multi-agent router 30 of 30 and job-fit agent 19 of 20 on labeled sets; 100% safety and honesty |
 | Code tests | 235 Python tests and 8 web tests, run in CI on every PR |
 | Running cost | free tiers; AI spend capped (public Ask 30 questions a day, triage $0.05 a day) |
 
@@ -140,6 +140,8 @@ are marked as untrusted text against prompt injection, and every step is traced.
 The **eval suite** ([`evals/questions.csv`](evals/questions.csv)) has 57 questions in 9
 categories. For data questions the right answer is recomputed by SQL at run time, because the
 data changes daily.
+
+Original November baseline (kept for history; the current SQL-agent baseline is 55 of 57):
 
 | Category | Sonnet 5.5, Nov 11 | Haiku 5.5, Nov 19 |
 |---|---|---|
